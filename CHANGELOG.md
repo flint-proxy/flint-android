@@ -6,6 +6,7 @@ Stable releases of Flint (`io.github.oviron.flint`). Canary builds (`canary-<N>`
 
 ### Fixed
 
+- **REALITY on current Xray servers:** links and subscriptions with the `chrome`, `safari` or `random` fingerprint, or none, now connect. Such servers refuse a client that does not offer X25519MLKEM768, and the import left it off.
 - **Separate XHTTP download server:** VLESS servers with `downloadSettings`, from `vless://` links and Xray JSON, now import instead of being refused, and run on both halves as Xray does.
 - **Settings of the server side:** keys of `extra` that only a server reads, such as `scStreamUpServerSecs`, no longer refuse a `vless://` link.
 
