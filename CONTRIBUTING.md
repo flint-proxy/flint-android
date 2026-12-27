@@ -55,7 +55,7 @@ ln -s ../../scripts/pre-commit.sh .git/hooks/pre-commit
 
 - **English everywhere:** Source code, comments, tests, documentation, commit messages, and PRs use English (localized UI strings belong in `arb/`).
 - **Pure-Dart ingest & crypto:** Keep `lib/ingest/`, `lib/common/share_link.dart`, and `lib/common/backup_crypto.dart` free of Flutter UI imports so they stay fast and unit-testable.
-- **No silent profile degradation:** Never drop unknown proxy fields silently; keep `support-x25519mlkem768` gated to PQ-capable uTLS fingerprints (`firefox`, `chrome155`), and preserve backward compatibility for existing profiles and legacy `backup.zip` archives.
+- **No silent profile degradation:** Never drop unknown proxy fields silently; keep `support-x25519mlkem768` gated to PQ-capable uTLS fingerprints (`chrome`, `chrome155`, `firefox`, `safari`, `random`, or none given, which becomes `chrome`), and preserve backward compatibility for existing profiles and legacy `backup.zip` archives.
 - **No secrets in git or logs:** Never print credentials, subscription URLs with tokens, or private keys. Test fixtures must use synthetic hosts and keys.
 
 ## CI Pipeline

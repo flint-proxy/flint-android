@@ -286,50 +286,10 @@ Map<String, dynamic>? _convertOutbound(
   } else if (network == 'xhttp') {
     // xhttp is HTTP-framed; h2 alpn only makes sense under a TLS/REALITY layer.
     if (tls && !proxy.containsKey('alpn')) proxy['alpn'] = ['h2'];
-    proxy['xhttp-opts'] = _xhttpOpts(stream);
+    proxy['xhttp-opts'] = xrayXhttpOpts(stream, fingerprint: fingerprint);
   }
 
   return proxy;
-}
-
-// Xray reads `extra`, when xhttpSettings has one, in place of every key of
-// it but path, host and mode; without one those keys sit at the top. Either
-// way they are read as a share link's extra is (`xhttpOpts`), so the same
-// settings give the same node, or the same refusal.
-Map<String, dynamic> _xhttpOpts(Map<dynamic, dynamic> stream) {
-  final x = stream['xhttpSettings'] is Map
-      ? stream['xhttpSettings'] as Map
-      : const {};
-  String top(String key) => '${x[key] ?? ''}';
-  if (x.containsKey('extra')) {
-    final extra = x['extra'];
-    const where = 'xhttpSettings.extra';
-    if (extra != null && extra is! Map) {
-      throw const ShareLinkRefusal([
-        ShareLinkProblem(where, 'is not a JSON object'),
-      ]);
-    }
-    return xhttpOpts(
-      path: top('path'),
-      host: top('host'),
-      mode: top('mode'),
-      // A null extra is still read, as an empty one.
-      extra: extra is Map
-          ? {for (final e in extra.entries) '${e.key}': e.value}
-          : null,
-      where: where,
-      xrayJson: true,
-    );
-  }
-  return xhttpOpts(
-    path: top('path'),
-    host: top('host'),
-    mode: top('mode'),
-    // xhttpOpts leaves out path, host and mode of a client config's extra.
-    extra: {for (final e in x.entries) '${e.key}': e.value},
-    where: 'xhttpSettings',
-    xrayJson: true,
-  );
 }
 
 Map<String, dynamic>? _convertHysteria2(

@@ -499,8 +499,14 @@ List<String> storeFilesExcept({
 
 /// Gives a TLS node of a type that takes `client-fingerprint` [fingerprint]
 /// when it sets none: vless and vmess with TLS or Reality, trojan and
-/// anytls always.
+/// anytls always. The same for a separate XHTTP download over TLS that says
+/// it has none, which the core would not fill in from the node.
 void withDefaultFingerprint(Map<dynamic, dynamic> proxy, String fingerprint) {
+  if (proxy['xhttp-opts'] case {
+    'download-settings': final Map<dynamic, dynamic> download,
+  } when download['tls'] == true && download['client-fingerprint'] == '') {
+    download['client-fingerprint'] = fingerprint;
+  }
   final own = proxy['client-fingerprint'];
   if (own is String && own.isNotEmpty) return;
   final tls = switch ('${proxy['type']}'.toLowerCase()) {

@@ -7,14 +7,22 @@ import 'package:flutter_test/flutter_test.dart';
 
 void main() {
   group('ML-KEM REALITY fingerprint gating', () {
-    test('carriesMlkemFingerprint matches desktop carriesMLKEM', () {
-      expect(carriesMlkemFingerprint('firefox'), isTrue);
-      expect(carriesMlkemFingerprint('chrome155'), isTrue);
-      expect(carriesMlkemFingerprint('chrome'), isFalse);
-      expect(carriesMlkemFingerprint('random'), isFalse);
-      expect(carriesMlkemFingerprint('safari'), isFalse);
-      expect(carriesMlkemFingerprint(''), isFalse);
-      expect(carriesMlkemFingerprint(null), isFalse);
+    test('the fingerprints that send ML-KEM', () {
+      for (final fp in [
+        'chrome',
+        'chrome155',
+        'firefox',
+        'safari',
+        'random',
+        // A node without one gets chrome.
+        '',
+        null,
+      ]) {
+        expect(carriesMlkemFingerprint(fp), isTrue, reason: '$fp');
+      }
+      for (final fp in ['chrome120', 'edge', 'ios', 'android', '360', 'qq']) {
+        expect(carriesMlkemFingerprint(fp), isFalse, reason: fp);
+      }
     });
 
     test(
@@ -34,7 +42,16 @@ void main() {
           '?security=reality&pbk=PUBKEY&sid=ab12&fp=chrome&sni=cdn.example#ch',
         )!;
         expect(
-          (chrome['reality-opts'] as Map).containsKey('support-x25519mlkem768'),
+          (chrome['reality-opts'] as Map)['support-x25519mlkem768'],
+          isTrue,
+        );
+
+        final edge = parseShareLink(
+          'vless://11111111-1111-1111-1111-111111111111@example.com:443'
+          '?security=reality&pbk=PUBKEY&sid=ab12&fp=edge&sni=cdn.example#ed',
+        )!;
+        expect(
+          (edge['reality-opts'] as Map).containsKey('support-x25519mlkem768'),
           isFalse,
         );
       },

@@ -2,6 +2,14 @@
 
 Stable releases of Flint (`io.github.oviron.flint`). Canary builds (`canary-<N>`) are not listed here: each carries its source commit in its own release notes.
 
+## v1.0.4 - 2026-12-27
+
+### Fixed
+
+- **REALITY on current Xray servers:** links and subscriptions with the `chrome`, `safari` or `random` fingerprint, or none, now connect. Such servers refuse a client that does not offer X25519MLKEM768, and the import left it off.
+- **Separate XHTTP download server:** VLESS servers with `downloadSettings`, from `vless://` links and Xray JSON, now import instead of being refused, and run on both halves as Xray does.
+- **Settings of the server side:** keys of `extra` that only a server reads, such as `scStreamUpServerSecs`, no longer refuse a `vless://` link.
+
 ## v1.0.3 - 2026-12-27
 
 ### Changed
