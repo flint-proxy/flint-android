@@ -2,6 +2,13 @@
 
 Stable releases of Flint (`io.github.oviron.flint`). Canary builds (`canary-<N>`) are not listed here: each carries its source commit in its own release notes.
 
+## [Unreleased]
+
+### Fixed
+
+- **Separate XHTTP download server:** VLESS servers with `downloadSettings`, from `vless://` links and Xray JSON, now import instead of being refused, and run on both halves as Xray does.
+- **Settings of the server side:** keys of `extra` that only a server reads, such as `scStreamUpServerSecs`, no longer refuse a `vless://` link.
+
 ## v1.0.3 - 2026-12-27
 
 ### Changed

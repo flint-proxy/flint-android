@@ -514,6 +514,31 @@ tun:
       expect(fps, ['chrome', null, 'firefox', null]);
     });
 
+    test('goes on a separate XHTTP download that says it has none', () async {
+      Map<String, dynamic> split(Map<String, dynamic> download) =>
+          node('vless', {
+            'tls': true,
+            'client-fingerprint': 'firefox',
+            'xhttp-opts': {'download-settings': download},
+          });
+      final config = await _build({
+        'proxies': [
+          split({'tls': true, 'client-fingerprint': ''}),
+          split({'tls': true, 'client-fingerprint': 'safari'}),
+          split({'tls': false, 'client-fingerprint': ''}),
+          // The core takes what is left out from the node.
+          split({'tls': true}),
+        ],
+      });
+      expect(
+        [
+          for (final p in config['proxies'] as List)
+            p['xhttp-opts']['download-settings']['client-fingerprint'],
+        ],
+        ['chrome', 'safari', '', null],
+      );
+    });
+
     test("a profile's own global fingerprint becomes the nodes'", () async {
       final config = await _build({
         'global-client-fingerprint': 'safari',

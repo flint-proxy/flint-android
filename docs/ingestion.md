@@ -24,6 +24,12 @@ A full Clash YAML document (carrying `proxy-groups`, `rules`, `proxy-providers`,
 An entry the importer does not understand is refused with the reason and
 counted, never dropped silently.
 
+An XHTTP server with a separate download server (Xray's `downloadSettings`)
+becomes `download-settings` with every key written out. In Xray the download
+half takes nothing from the upload half, while the core fills a missing key from
+it. Keys of `extra` that only a server reads, such as `scStreamUpServerSecs`,
+are left out.
+
 Wrapper-specific behaviour lives in `lib/ingest/happ/` and plugs in through
 the one `IngestRegistry` (`happ_module.dart`): a resolver for the Happ
 launcher page and a fetch strategy that makes two requests in parallel, one

@@ -571,10 +571,9 @@ void main() {
             'extra.xmux.hKeepAlivePeriod: expected a whole number',
         '$_xBase&extra=${_extra({
               'headers': {'X': 'y'},
-              'downloadSettings': <String, Object>{},
               'xmux': {'maxConcurrency': '1', 'extra': 1},
             })}':
-            'extra: unsupported fields: downloadSettings, headers, xmux.extra',
+            'extra: unsupported fields: headers, xmux.extra',
         'trojan://pw@a.example:443?type=xhttp&x_padding_bytes=1-2':
             'type: XHTTP is supported for VLESS only',
         'trojan://pw@a.example:443?type=xhttp':

@@ -202,8 +202,10 @@ void main() {
         'noSSEHeader': true,
         'scMaxBufferedPosts': 30,
         'scStreamUpServerSecs': '20-80',
+        'serverMaxHeaderBytes': 8192,
       };
       expect(_fromJson({'path': '/x', ...server}), _fromLink({}));
+      expect(_fromLink(server), _fromLink({}));
       expect(
         _fromJson({
           'path': '/x',
@@ -258,7 +260,6 @@ void main() {
         {
           'headers': {'X-A': 'b'},
         },
-        {'noSSEHeader': true},
         {
           'xPaddingBytes': {'from': 1, 'to': 2},
         },
@@ -276,13 +277,13 @@ void main() {
       final reason = _refused({
         'path': '/x',
         'extra': {
-          'downloadSettings': <String, dynamic>{},
+          'other': 1,
           'xmux': <String, dynamic>{'x': 1},
         },
       });
       expect(
         reason,
-        'r: xhttpSettings.extra: unsupported fields: downloadSettings, xmux.x',
+        'r: xhttpSettings.extra: unsupported fields: other, xmux.x',
       );
     });
 
@@ -358,14 +359,6 @@ void main() {
       );
     });
 
-    test('the share link of the same settings is refused too', () {
-      final (:proxy, :refusal) = readShareLink(
-        '$_link&extra=${Uri.encodeQueryComponent('{"scMaxBufferedPosts":30}')}',
-      );
-      expect(proxy, isNull);
-      expect(refusal!.reason, 'extra: unsupported fields: scMaxBufferedPosts');
-    });
-
     test('a refused node leaves the others of the feed in', () {
       final good = jsonDecode(_xray({'path': '/x'}, remark: 'ok')) as List;
       final bad = jsonDecode(_xray({'path': '/x', 'headers': 1})) as List;
@@ -383,6 +376,190 @@ void main() {
       final n = normalize(jsonEncode({'outbounds': profile['outbounds']}));
       expect(n.proxies, isEmpty);
       expect(n.refused, ['xhttpSettings.extra: is not a JSON object']);
+    });
+  });
+
+  group('a separate download server', () {
+    const pool = {
+      'max-concurrency': '16-32',
+      'max-connections': '0',
+      'c-max-reuse-times': '0',
+      'h-max-request-times': '600-900',
+      'h-max-reusable-secs': '1800-3000',
+      'h-keep-alive-period': 0,
+    };
+    const down = {
+      'address': 'down.example',
+      'port': 8443,
+      'network': 'xhttp',
+      'security': 'tls',
+      'tlsSettings': {
+        'serverName': 'cdn.example',
+        'fingerprint': 'firefox',
+        'alpn': ['h2'],
+      },
+      'xhttpSettings': {
+        'path': '/d',
+        'mode': 'auto',
+        'extra': {
+          'scMaxEachPostBytes': 1000,
+          'headers': {'X-A': 'b'},
+          'xmux': {'maxConnections': 2},
+        },
+      },
+    };
+    Map<String, dynamic> extra(Object? download) => {
+      'path': '/x',
+      'extra': {'xPaddingBytes': '200-300', 'downloadSettings': download},
+    };
+
+    test('is read from Xray JSON and a link alike', () {
+      final opts = _fromJson(extra(down));
+      expect(opts['download-settings'], {
+        'server': 'down.example',
+        'port': 8443,
+        'path': '/d',
+        'host': '',
+        'headers': {'X-A': 'b'},
+        'tls': true,
+        'servername': 'cdn.example',
+        'alpn': ['h2'],
+        'client-fingerprint': 'firefox',
+        'skip-cert-verify': false,
+        'name-cert-verify': '',
+        'reality-opts': {'public-key': ''},
+        'reuse-settings': {'max-connections': '2'},
+      });
+      expect(opts['x-padding-bytes'], '200-300');
+      expect(opts, isNot(contains('sc-max-each-post-bytes')));
+      expect(opts, isNot(contains('headers')));
+      expect(
+        _fromLink({'xPaddingBytes': '200-300', 'downloadSettings': down}),
+        opts,
+      );
+    });
+
+    // The core fills what is left out from the upload, here over REALITY.
+    test('without security takes nothing from the upload', () {
+      final opts = _fromLink({
+        'downloadSettings': {
+          'address': 'down.example',
+          'port': '80',
+          'network': 'xhttp',
+        },
+      });
+      expect(opts['download-settings'], {
+        'server': 'down.example',
+        'port': 80,
+        'path': '/',
+        'host': '',
+        'headers': <String, dynamic>{},
+        'tls': false,
+        'servername': '',
+        'alpn': <String>[],
+        'client-fingerprint': '',
+        'skip-cert-verify': false,
+        'name-cert-verify': '',
+        'reality-opts': {'public-key': ''},
+        'reuse-settings': pool,
+      });
+    });
+
+    test('over REALITY of its own', () {
+      final download = {
+        'address': 'down.example',
+        'port': 443,
+        'network': 'xhttp',
+        'security': 'reality',
+        'realitySettings': {
+          'password': 'D',
+          'shortId': 'ab',
+          'serverName': 'cover.example',
+          'spiderX': '/',
+        },
+      };
+      Map<String, dynamic> read(Map<String, dynamic> opts) =>
+          opts['download-settings'] as Map<String, dynamic>;
+      final link = read(_fromLink({'downloadSettings': download}));
+      expect(link['servername'], 'cover.example');
+      expect(link['client-fingerprint'], 'chrome');
+      expect(link['reality-opts'], containsPair('public-key', 'D'));
+      expect(link['reality-opts'], containsPair('short-id', 'ab'));
+      expect(read(_fromJson(extra(download)))['client-fingerprint'], 'random');
+    });
+
+    test('takes the random fingerprint where the feed does', () {
+      final node = parseXrayJson(
+        _xray(extra(down)),
+        fingerprint: 'random',
+      ).single;
+      expect(
+        (node['xhttp-opts'] as Map)['download-settings'],
+        containsPair('client-fingerprint', 'random'),
+      );
+    });
+
+    test('null is none', () {
+      expect(_fromJson(extra(null)), isNot(contains('download-settings')));
+    });
+
+    test('is refused where the core would do otherwise', () {
+      const at = 'r: xhttpSettings.extra.downloadSettings';
+      const plain = {
+        'address': 'down.example',
+        'port': 443,
+        'network': 'xhttp',
+      };
+      for (final (download, reason) in <(Object, String)>[
+        (1, ': expected an object'),
+        ({...plain}..remove('address'), '.address: is missing'),
+        ({...plain, 'port': 0}, '.port: expected a port, got "0"'),
+        ({...plain, 'network': 'ws'}, '.network: transport "ws"'),
+        ({...plain, 'security': 'x'}, '.security: security "x"'),
+        (
+          {
+            ...plain,
+            'sockopt': {'mark': 1},
+          },
+          ': unsupported fields: sockopt',
+        ),
+        (
+          {
+            ...plain,
+            'security': 'tls',
+            'tlsSettings': {'echConfigList': 'A'},
+          },
+          '.tlsSettings: unsupported fields: echConfigList',
+        ),
+        (
+          {...plain, 'security': 'reality'},
+          '.realitySettings.publicKey: is missing',
+        ),
+        (
+          {
+            ...plain,
+            'xhttpSettings': {
+              'extra': {'xPaddingBytes': '1-2'},
+            },
+          },
+          '.xhttpSettings: x-padding-bytes differs from the upload',
+        ),
+        (
+          {
+            ...plain,
+            'xhttpSettings': {
+              'extra': {'downloadSettings': plain},
+            },
+          },
+          '.xhttpSettings.extra: unsupported fields: downloadSettings',
+        ),
+      ]) {
+        expect(_refused(extra(download)), startsWith('$at$reason'));
+      }
+      expect(
+        _refused({...extra(plain), 'mode': 'stream-one'}),
+        '$at: cannot be used in the stream-one mode',
+      );
     });
   });
 
