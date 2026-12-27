@@ -1,6 +1,7 @@
 package io.github.oviron.flint.service.modules
 
 import android.app.Service
+import io.github.oviron.flint.common.Logger
 import io.github.oviron.flint.common.modules.Module
 import android.net.ConnectivityManager
 import android.net.LinkProperties
@@ -10,6 +11,8 @@ import android.net.NetworkCapabilities.TRANSPORT_SATELLITE
 import android.net.NetworkCapabilities.TRANSPORT_USB
 import android.net.NetworkRequest
 import android.os.Build
+import android.os.Handler
+import android.os.Looper
 import androidx.core.content.getSystemService
 import io.github.oviron.flint.service.CoreRegistry
 import java.net.Inet4Address
@@ -50,6 +53,27 @@ internal class DnsPublisher(private val update: (String) -> Unit) {
 
     companion object {
         val process = DnsPublisher { CoreRegistry.current.updateDns(it) }
+    }
+}
+
+// Tells the core when the system moves to another network, once for each move:
+// a tunnel being rebuilt has two observers for a moment, and both report. No
+// network at all is not a move; the next one is, unless it is the same.
+internal class NetworkMoves<T : Any>(private val moved: () -> Unit) {
+    private var last: T? = null
+
+    @Synchronized
+    fun report(network: T) {
+        val before = last
+        last = network
+        if (before != null && before != network) moved()
+    }
+
+    companion object {
+        val process = NetworkMoves<Network> {
+            Logger.i("NetworkObserve", "the system moved to another network")
+            CoreRegistry.current.networkChanged()
+        }
     }
 }
 
@@ -99,10 +123,33 @@ class NetworkObserveModule(private val service: Service) : Module() {
     }
 
 
+    // The network the system itself uses: a new Wi-Fi only once it is checked,
+    // while [callback] tells of it as soon as it is there. Connections closed
+    // before that would be made over the old network again.
+    // Android refuses FOREGROUND in such a request.
+    private val bestRequest = NetworkRequest.Builder().apply {
+        addCapability(NetworkCapabilities.NET_CAPABILITY_NOT_VPN)
+        addCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
+        addCapability(NetworkCapabilities.NET_CAPABILITY_NOT_RESTRICTED)
+    }.build()
+
+    private val bestCallback = object : ConnectivityManager.NetworkCallback() {
+        override fun onAvailable(network: Network) {
+            NetworkMoves.process.report(network)
+        }
+    }
+
     override fun onInstall() {
         observer = dns.begin()
         onUpdateNetwork()
         connectivity?.registerNetworkCallback(request, callback)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            connectivity?.registerBestMatchingNetworkCallback(
+                bestRequest,
+                bestCallback,
+                Handler(Looper.getMainLooper()),
+            )
+        }
     }
 
     private fun networkToInt(entry: Map.Entry<Network, NetworkInfo>): Int {
@@ -127,12 +174,14 @@ class NetworkObserveModule(private val service: Service) : Module() {
     }
 
     private fun onUpdateNetwork() {
-        val best = networkInfos.asSequence().minByOrNull { networkToInt(it) }?.value
-        dns.publish(observer, best?.dnsList.orEmpty().map { it.asSocketAddressText(DNS_PORT) })
+        val best = networkInfos.asSequence().minByOrNull { networkToInt(it) }
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) best?.let { NetworkMoves.process.report(it.key) }
+        dns.publish(observer, best?.value?.dnsList.orEmpty().map { it.asSocketAddressText(DNS_PORT) })
     }
 
     override fun onUninstall() {
         connectivity?.unregisterNetworkCallback(callback)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) connectivity?.unregisterNetworkCallback(bestCallback)
         networkInfos.clear()
         onUpdateNetwork()
     }

@@ -47,6 +47,10 @@ interface CoreAdapter {
     fun stopTun()
     fun setEventListener(listener: ((String?) -> Unit)?)
     fun updateDns(dns: String)
+
+    // The device moved to another network: connections over the old one are dead
+    // or soon will be. A core that has nothing to do then leaves it as it is.
+    fun networkChanged() = Unit
     fun forceGc()
     fun getTraffic(): String?
 }

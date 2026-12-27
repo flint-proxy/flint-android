@@ -235,6 +235,17 @@ class ConcordCoreAdapter(
         client.sendRpc(req) {}
     }
 
+    override fun networkChanged() {
+        if (!isLoaded() || client.sessionId == 0L) return
+        val req = ConcordActionMapper.buildRpc(
+            client.nextId("network-changed"),
+            "networkChanged",
+            "network.update",
+            ConcordActionMapper.buildNetworkChangedParams(),
+        )
+        client.sendRpc(req) {}
+    }
+
     override fun forceGc() {
         if (!isLoaded() || client.sessionId == 0L) return
         val req = ConcordActionMapper.buildRpc(client.nextId("gc"), "forceGc", "core.releaseMemory", JsonObject())

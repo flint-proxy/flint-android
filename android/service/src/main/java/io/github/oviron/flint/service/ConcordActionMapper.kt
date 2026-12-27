@@ -103,12 +103,15 @@ object ConcordActionMapper {
         add("dns", splitCsvToJsonArray(dns))
     }
 
-    fun buildNetworkUpdateParams(
-        dns: String,
-        interfaceChanged: Boolean = false,
-    ): JsonObject = JsonObject().apply {
+    fun buildNetworkUpdateParams(dns: String): JsonObject = JsonObject().apply {
         add("dnsServers", splitCsvToJsonArray(dns))
-        addProperty("interfaceChanged", interfaceChanged)
+        addProperty("interfaceChanged", false)
+    }
+
+    // Without dnsServers the core keeps the ones it has; it closes every
+    // connection and the nodes' sessions, and tests its groups again.
+    fun buildNetworkChangedParams(): JsonObject = JsonObject().apply {
+        addProperty("interfaceChanged", true)
     }
 
     fun buildTrafficWatchParams(): JsonObject = JsonObject()

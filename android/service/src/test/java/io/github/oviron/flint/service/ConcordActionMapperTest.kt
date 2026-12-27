@@ -216,6 +216,10 @@ class ConcordActionMapperTest {
         assertEquals("192.168.1.1:53", net.getAsJsonArray("dnsServers")[0].asString)
         assertEquals("8.8.8.8:53", net.getAsJsonArray("dnsServers")[1].asString)
         assertFalse(net.get("interfaceChanged").asBoolean)
+
+        val changed = ConcordActionMapper.buildNetworkChangedParams()
+        assertTrue(changed.get("interfaceChanged").asBoolean)
+        assertFalse(changed.has("dnsServers"))
     }
 
     @Test
