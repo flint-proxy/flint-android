@@ -61,6 +61,7 @@ object LibraryLoader {
         if (adapter.isLoaded()) {
             loadedFrom = active
             attempted = true
+            recordRunning(context, label, active)
             Logger.i("LibraryLoader", "loaded core=$label from=$dir")
             return true
         }
@@ -73,6 +74,15 @@ object LibraryLoader {
             Logger.e("LibraryLoader", "active $label dir failed to load; pointer cleared")
         }
         return false
+    }
+
+    // Tells the main process, which counts statistics, the core that runs.
+    private fun recordRunning(context: Context, label: String, dir: String?) {
+        try {
+            ActiveLibs.recordRunning(context, label, dir)
+        } catch (e: IOException) {
+            Logger.e("LibraryLoader", "running core not recorded: ${e.javaClass.simpleName}")
+        }
     }
 
     // A failure that cannot be written is logged: the bundled core still loads,

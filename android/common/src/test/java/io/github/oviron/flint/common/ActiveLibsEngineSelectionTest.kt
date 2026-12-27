@@ -49,4 +49,20 @@ class ActiveLibsEngineSelectionTest {
         file.setSelectedEngine(ActiveLibs.CONCORD)
         assertEquals(ActiveLibs.CONCORD, file.selectedEngine(ActiveLibs.MIHOMO))
     }
+
+    @Test
+    fun runningCoreIsTheOneLoadedNotTheOneSelected() {
+        val file = ActiveLibsFile(tempFolder.root)
+        assertNull(file.running())
+
+        file.setSelectedEngine(ActiveLibs.CONCORD)
+        file.recordRunning(ActiveLibs.MIHOMO, null)
+        assertEquals(RunningCore(ActiveLibs.MIHOMO, null), file.running())
+        assertNull(file.running()?.downloadedVersion)
+        assertEquals(ActiveLibs.CONCORD, file.selectedEngine(ActiveLibs.MIHOMO))
+
+        val dir = File(file.root, "concord-v0.1.1-oviron.2").path
+        file.recordRunning(ActiveLibs.CONCORD, dir)
+        assertEquals("0.1.1-oviron.2", file.running()?.downloadedVersion)
+    }
 }

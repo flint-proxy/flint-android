@@ -67,12 +67,23 @@ object ActiveLibs {
 
     fun setSelectedEngine(context: Context, label: String) = of(context).setSelectedEngine(label)
 
+    fun recordRunning(context: Context, label: String, dir: String?) = of(context).recordRunning(label, dir)
+
+    fun running(context: Context): RunningCore? = of(context).running()
+
     fun defaultEngineForPackage(packageName: String): String =
         if (packageName.endsWith(".canary") || packageName.endsWith(".dev")) CONCORD else MIHOMO
 }
 
 // A selection that :remote could not load: which, why, and when (epoch ms).
 data class LoadFailure(val dir: String, val reason: String, val at: Long)
+
+// The core :remote loaded last: [dir] is a downloaded core's folder, null for the APK's own copy.
+data class RunningCore(val label: String, val dir: String?) {
+    // A downloaded core's folder is named "<label>-v<version>".
+    val downloadedVersion: String?
+        get() = dir?.let { File(it).name.removePrefix("$label-v") }
+}
 
 // [ActiveLibs] on one files folder.
 class ActiveLibsFile(private val filesDir: File) {
@@ -245,6 +256,27 @@ class ActiveLibsFile(private val filesDir: File) {
         update { json -> json.addProperty(SELECTED_ENGINE, valid) }
     }
 
+    // What :remote loaded, which is not always what was selected: a core that
+    // does not load gives way to another one.
+    fun recordRunning(label: String, dir: String?) {
+        val core = RunningCore(label, dir)
+        if (running() == core) return
+        update { json ->
+            json.add(
+                RUNNING,
+                JsonObject().apply {
+                    addProperty("label", label)
+                    dir?.let { addProperty("dir", it) }
+                },
+            )
+        }
+    }
+
+    fun running(): RunningCore? {
+        val record = read().get(RUNNING)?.takeIf { it.isJsonObject }?.asJsonObject ?: return null
+        return record.string("label")?.let { RunningCore(it, record.string("dir")) }
+    }
+
     private fun validateEngine(label: String): String = when (label) {
         ActiveLibs.CONCORD, ActiveLibs.MIHOMO -> label
         else -> throw IllegalArgumentException("Unknown core label: $label")
@@ -263,6 +295,7 @@ class ActiveLibsFile(private val filesDir: File) {
         const val LIBS_DIR = "libs"
         const val VERIFIED = "verified"
         const val SELECTED_ENGINE = "selectedEngine"
+        const val RUNNING = "running"
         const val LOCK_FILE = "active-libs.lock"
         const val TMP = ".tmp"
 
