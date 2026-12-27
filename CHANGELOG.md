@@ -2,6 +2,21 @@
 
 Stable releases of Flint (`io.github.oviron.flint`). Canary builds (`canary-<N>`) are not listed here: each carries its source commit in its own release notes.
 
+## v1.0.3 - 2026-12-27
+
+### Changed
+
+- **Built-in core:** `libmihomo-android v0.3.23-compat.2` (`oviron/mihomo v1.19.36-compat.2`), based on upstream mihomo v1.19.36 and checked against Xray-core 26.12.22.
+- **Closer to a real browser:** WebSocket and HTTPUpgrade over TLS with a Chrome fingerprint no longer send an extension Chrome leaves out there, connections with a `client-fingerprint` use full-size TLS records from the start, and XHTTP names a current Chrome, Edge or Firefox.
+
+### Fixed
+
+- **After sleep:** the first VLESS connection with `encryption` and 0-RTT no longer fails after the phone slept longer than the server keeps its ticket.
+- **Server choice after an update:** `url-test` groups switch away from a dead server again after their provider is refreshed.
+- **XTLS Vision:** direct copy no longer starts in the middle of a TLS record, and the padding no longer carries leftover data from memory to the server.
+- **WireGuard, AmneziaWG and WARP:** a reload closes the old WireGuard or AmneziaWG device, and a WARP (MASQUE) tunnel that reconnects keeps its first packet.
+- **Broken profiles and downloads:** an invalid group `filter` and a `dialer-proxy` loop are reported as errors instead of crashing the core, and a damaged GEOSITE or GEOIP download no longer replaces a working file.
+
 ## v1.0.2 - 2026-12-18
 
 ### Fixed
