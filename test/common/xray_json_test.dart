@@ -73,7 +73,11 @@ void main() {
       expect(main['packet-encoding'], 'xudp');
       expect(main['flow'], 'xtls-rprx-vision'); // kept on tcp
       expect(main['servername'], 'sni.example');
-      expect(main['reality-opts'], {'public-key': 'PBK1', 'short-id': 'ab12'});
+      expect(main['reality-opts'], {
+        'public-key': 'PBK1',
+        'short-id': 'ab12',
+        'support-x25519mlkem768': true,
+      });
     });
 
     test(
@@ -242,7 +246,11 @@ void main() {
       expect(p['tls'], true);
       expect(p['grpc-opts'], {'grpc-service-name': 'grpc'});
       expect(p['servername'], 'gos.skystreamgame.com');
-      expect(p['reality-opts'], {'public-key': 'PBK', 'short-id': '5c76'});
+      expect(p['reality-opts'], {
+        'public-key': 'PBK',
+        'short-id': '5c76',
+        'support-x25519mlkem768': true,
+      });
       expect(p['client-fingerprint'], 'chrome'); // upstream default
       expect(p.containsKey('encryption'), false); // "none" is not emitted
     });

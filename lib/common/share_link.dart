@@ -4,12 +4,22 @@ import 'package:flint/common/yaml.dart';
 import 'package:flint/l10n/l10n.dart';
 
 /// uTLS fingerprints whose ClientHello carries the X25519MLKEM768 key share,
-/// which REALITY keeps only when `support-x25519mlkem768: true` is set.
-const Set<String> mlkemCapableFingerprints = {'firefox', 'chrome155'};
+/// which REALITY keeps only when `support-x25519mlkem768: true` is set. Xray
+/// 26 refuses a client without it. `random` draws one of them.
+const Set<String> mlkemCapableFingerprints = {
+  'chrome',
+  'chrome155',
+  'firefox',
+  'safari',
+  'random',
+};
 
-/// Returns true if [fingerprint] sends an X25519MLKEM768 key share.
+/// Returns true if [fingerprint] sends an X25519MLKEM768 key share. A node
+/// that names none gets chrome (see `withDefaultFingerprint`).
 bool carriesMlkemFingerprint(String? fingerprint) =>
-    fingerprint != null && mlkemCapableFingerprints.contains(fingerprint);
+    fingerprint == null ||
+    fingerprint.isEmpty ||
+    mlkemCapableFingerprints.contains(fingerprint);
 
 const Set<String> _legacySsStreamCiphers = {
   'none',

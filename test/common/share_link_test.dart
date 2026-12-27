@@ -51,7 +51,11 @@ void main() {
       expect(p['flow'], 'xtls-rprx-vision');
       expect(p['servername'], 'example.com');
       expect(p['client-fingerprint'], 'chrome');
-      expect(p['reality-opts'], {'public-key': 'PUBKEY', 'short-id': 'ab12'});
+      expect(p['reality-opts'], {
+        'public-key': 'PUBKEY',
+        'short-id': 'ab12',
+        'support-x25519mlkem768': true,
+      });
     });
 
     test('tls over ws maps ws-opts and omits reality', () {

@@ -36,7 +36,11 @@ void main() {
       expect(v['tls'], true);
       expect(v['flow'], 'xtls-rprx-vision');
       expect(v['servername'], 'sni.com');
-      expect(v['reality-opts'], {'public-key': 'PBK', 'short-id': 'ab'});
+      expect(v['reality-opts'], {
+        'public-key': 'PBK',
+        'short-id': 'ab',
+        'support-x25519mlkem768': true,
+      });
       expect(v['client-fingerprint'], 'chrome');
     });
 
