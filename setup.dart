@@ -19,9 +19,9 @@ const _signerPubKeyPath = 'android/app/src/main/assets/oviron-signing.pub.asc';
 const _hybridPubKeyPath =
     'android/app/src/main/assets/oviron-signing-hybrid.pub';
 
-const _libmihomoVersion = '0.3.22-compat.1';
+const _libmihomoVersion = '0.3.23-compat.2';
 const _libmihomoSha256 =
-    '255c1cea4e5554692ef0f5a8552652b163251ef94f01ded75712ceb968ff58fe';
+    '3572174dcf6d1f5d439c6f429a524740128e11072fb8edb76b111d9c37c1cfe3';
 const _libconcordVersion = '0.1.1-oviron.2';
 const _libconcordSha256 =
     '5b758ce76810ec3e4950fb985d5999b2c4a94184387c57386a61cca15f0ba1dd';
