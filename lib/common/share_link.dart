@@ -321,6 +321,15 @@ const _xhttpExtra = {
   'noGRPCHeader': 'no-grpc-header',
 };
 
+// The keys of `extra` only a server reads. Panels hand the client the server's
+// whole extra; a client's Xray ignores them too.
+const _xhttpServerOnly = {
+  'noSSEHeader',
+  'scMaxBufferedPosts',
+  'scStreamUpServerSecs',
+  'serverMaxHeaderBytes',
+};
+
 // The keys of `extra` the core reads as a number or a range; a zero in any of
 // them is Xray's default.
 const _xhttpRangeKeys = {
@@ -479,8 +488,10 @@ class _XhttpReader {
 /// read a value otherwise than Xray, or when a key would be lost.
 ///
 /// [xrayJson] reads a client's own Xray config, which may also carry
-/// `headers`, Xray's `{from, to}` ranges and keys of the server side; a share
-/// link refuses them, as the desktop app does.
+/// `headers` and Xray's `{from, to}` ranges; a share link refuses them, as the
+/// desktop app does. [fingerprint] is the policy for the `client-fingerprint`
+/// of a separate download half: `upstream` takes the one it names.
+/// [downloadHalf] reads the settings of such a half, which has none of its own.
 Map<String, dynamic> xhttpOpts({
   String path = '',
   String host = '',
@@ -488,6 +499,8 @@ Map<String, dynamic> xhttpOpts({
   Map<String, dynamic>? extra,
   String where = 'extra',
   bool xrayJson = false,
+  bool downloadHalf = false,
+  String fingerprint = 'upstream',
 }) {
   final problems = <ShareLinkProblem>[];
   void fail(String param, String message) =>
@@ -506,6 +519,11 @@ Map<String, dynamic> xhttpOpts({
     'h-max-reusable-secs': '1800-3000',
     'h-keep-alive-period': 0,
   };
+  Object? download;
+  if (extra != null) {
+    extra = {...extra}..removeWhere((key, _) => _xhttpServerOnly.contains(key));
+    if (!downloadHalf) download = extra.remove('downloadSettings');
+  }
   final given = xrayJson && extra != null
       ? _xrayJsonExtra(extra, opts, where, fail)
       : extra;
@@ -601,6 +619,30 @@ Map<String, dynamic> xhttpOpts({
       }
     }
   }
+  if (download != null) {
+    if (mode == 'stream-one') {
+      fail('$where.downloadSettings', 'cannot be used in the stream-one mode');
+    }
+    if (download is Map) {
+      opts['download-settings'] = _xhttpDownload(
+        download,
+        opts,
+        '$where.downloadSettings',
+        fail,
+        fingerprint: (given, {required reality}) =>
+            fingerprint == 'upstream' && given.isNotEmpty
+            ? given
+            // What the upload half falls back to in each format.
+            : xrayJson
+            ? 'random'
+            : reality
+            ? 'chrome'
+            : '',
+      );
+    } else {
+      fail('$where.downloadSettings', 'expected an object');
+    }
+  }
   if (problems.isNotEmpty) throw ShareLinkRefusal(problems);
   if (host.isNotEmpty) opts['host'] = host;
   opts['mode'] = mode.isNotEmpty ? mode : 'auto';
@@ -608,8 +650,212 @@ Map<String, dynamic> xhttpOpts({
   return opts;
 }
 
+/// The XHTTP settings of an Xray stream (`streamSettings`) -> mihomo
+/// `xhttp-opts`. Xray reads `extra`, when xhttpSettings has one, in place of
+/// every key of it but path, host and mode; without one those keys sit at the
+/// top. Either way they are read as a share link's extra is ([xhttpOpts]), so
+/// the same settings give the same node, or the same refusal.
+Map<String, dynamic> xrayXhttpOpts(
+  Map<dynamic, dynamic> stream, {
+  String where = 'xhttpSettings',
+  bool downloadHalf = false,
+  String fingerprint = 'upstream',
+}) {
+  final x = stream['xhttpSettings'] is Map
+      ? stream['xhttpSettings'] as Map
+      : const {};
+  String top(String key) => '${x[key] ?? ''}';
+  // Without an extra xhttpOpts leaves out path, host and mode of the top; a
+  // null extra is still read, as an empty one.
+  final hasExtra = x.containsKey('extra');
+  final extra = hasExtra ? x['extra'] : x;
+  final at = hasExtra ? '$where.extra' : where;
+  if (extra != null && extra is! Map) {
+    throw ShareLinkRefusal([ShareLinkProblem(at, 'is not a JSON object')]);
+  }
+  return xhttpOpts(
+    path: top('path'),
+    host: top('host'),
+    mode: top('mode'),
+    extra: extra is Map
+        ? {for (final e in extra.entries) '${e.key}': e.value}
+        : null,
+    where: at,
+    xrayJson: true,
+    downloadHalf: downloadHalf,
+    fingerprint: fingerprint,
+  );
+}
+
+// The values Xray uses for the padding keys left out.
+const _paddingDefaults = {
+  'x-padding-bytes': '100-1000',
+  'x-padding-obfs-mode': false,
+  'x-padding-key': 'x_padding',
+  'x-padding-header': 'X-Padding',
+  'x-padding-placement': 'queryInHeader',
+  'x-padding-method': 'repeat-x',
+};
+
+// Xray's `downloadSettings`, the server and the stream the download half of a
+// connection takes -> mihomo `download-settings`. [upload] is what was read of
+// the upload half.
+//
+// In Xray this is a stream of its own that takes nothing from the upload half,
+// while the core fills what is left out from there. So every key is written,
+// the empty ones too: an upload over REALITY would otherwise turn a download
+// over plain TLS into REALITY.
+Map<String, dynamic> _xhttpDownload(
+  Map<dynamic, dynamic> d,
+  Map<String, dynamic> upload,
+  String where,
+  void Function(String param, String message) fail, {
+  required String Function(String given, {required bool reality}) fingerprint,
+}) {
+  // A key this reader does not carry over is refused, unless it says nothing.
+  void only(Map<dynamic, dynamic> m, String at, Set<String> known) {
+    final unsupported = [
+      for (final MapEntry(:key, :value) in m.entries)
+        if (!known.contains(key) &&
+            value != null &&
+            value != false &&
+            value != '' &&
+            !(value is Iterable && value.isEmpty) &&
+            !(value is Map && value.isEmpty))
+          '$key',
+    ]..sort();
+    if (unsupported.isNotEmpty) {
+      fail(at, 'unsupported fields: ${unsupported.join(', ')}');
+    }
+  }
+
+  Map<dynamic, dynamic> object(String key) {
+    final v = d[key];
+    if (v is Map) return v;
+    if (v != null) fail('$where.$key', 'expected an object');
+    return const {};
+  }
+
+  only(d, where, const {
+    'address',
+    'port',
+    'network',
+    'security',
+    'tlsSettings',
+    'realitySettings',
+    'xhttpSettings',
+  });
+  final address = '${d['address'] ?? ''}';
+  if (address.isEmpty) fail('$where.address', 'is missing');
+  final port = asInt(d['port']);
+  if (port == null || port < 1 || port > 65535) {
+    fail('$where.port', 'expected a port, got "${d['port'] ?? ''}"');
+  }
+  final network = '${d['network'] ?? ''}';
+  if (network != 'xhttp') {
+    fail('$where.network', 'transport "$network" is not supported');
+  }
+  final out = <String, dynamic>{
+    'server': address,
+    'port': port,
+    'tls': false,
+    'servername': '',
+    'alpn': <String>[],
+    'client-fingerprint': '',
+    'skip-cert-verify': false,
+    'name-cert-verify': '',
+    'reality-opts': <String, dynamic>{'public-key': ''},
+  };
+
+  final security = '${d['security'] ?? ''}';
+  switch (security) {
+    case '' || 'none':
+      break;
+    case 'tls':
+      final tls = object('tlsSettings');
+      final at = '$where.tlsSettings';
+      only(tls, at, const {
+        'serverName',
+        'alpn',
+        'fingerprint',
+        'allowInsecure',
+        'verifyPeerCertByName',
+      });
+      out['tls'] = true;
+      out['servername'] = '${tls['serverName'] ?? ''}';
+      out['client-fingerprint'] = fingerprint(
+        '${tls['fingerprint'] ?? ''}',
+        reality: false,
+      );
+      if (tls['alpn'] case final List<dynamic> alpn) {
+        out['alpn'] = [for (final a in alpn) '$a'];
+      }
+      out['skip-cert-verify'] = tls['allowInsecure'] == true;
+      final name = '${tls['verifyPeerCertByName'] ?? ''}';
+      if (name.contains(',')) {
+        fail('$at.verifyPeerCertByName', 'the core checks one name only');
+      }
+      out['name-cert-verify'] = name;
+    case 'reality':
+      final reality = object('realitySettings');
+      final at = '$where.realitySettings';
+      // spiderX and show do not change the tunnel the core opens.
+      only(reality, at, const {
+        'serverName',
+        'fingerprint',
+        'publicKey',
+        'password',
+        'shortId',
+        'spiderX',
+        'show',
+      });
+      // Newer Xray calls the public key password.
+      var key = '${reality['password'] ?? ''}';
+      if (key.isEmpty) key = '${reality['publicKey'] ?? ''}';
+      if (key.isEmpty) fail('$at.publicKey', 'is missing');
+      final fp = fingerprint('${reality['fingerprint'] ?? ''}', reality: true);
+      out['tls'] = true;
+      out['servername'] = '${reality['serverName'] ?? ''}';
+      out['client-fingerprint'] = fp;
+      out['reality-opts'] = <String, dynamic>{
+        'public-key': key,
+        'short-id': '${reality['shortId'] ?? ''}',
+        if (carriesMlkemFingerprint(fp)) 'support-x25519mlkem768': true,
+      };
+    default:
+      fail('$where.security', 'security "$security" is not supported');
+  }
+
+  object('xhttpSettings');
+  Map<String, dynamic> half;
+  try {
+    half = xrayXhttpOpts(d, where: '$where.xhttpSettings', downloadHalf: true);
+  } on ShareLinkRefusal catch (e) {
+    for (final p in e.problems) {
+      fail(p.param, p.message);
+    }
+    return out;
+  }
+  // The core pads both halves alike. The other keys of extra are about
+  // sending, which this half does not do, and the mode is that of the upload.
+  for (final MapEntry(:key, value: byDefault) in _paddingDefaults.entries) {
+    if (half.containsKey(key) &&
+        '${half[key]}' != '${upload[key] ?? byDefault}') {
+      fail(
+        '$where.xhttpSettings',
+        '$key differs from the upload, and the core has one value for both',
+      );
+    }
+  }
+  out['path'] = half['path'];
+  out['host'] = half['host'] ?? '';
+  out['headers'] = half['headers'] ?? <String, dynamic>{};
+  out['reuse-settings'] = half['reuse-settings'];
+  return out;
+}
+
 // What an Xray client config adds to extra, read into [opts] or brought to a
-// link's shape: `headers`, `{from, to}` ranges, and keys of the server side.
+// link's shape: `headers` and `{from, to}` ranges.
 Map<String, dynamic> _xrayJsonExtra(
   Map<String, dynamic> extra,
   Map<String, dynamic> opts,
@@ -617,10 +863,6 @@ Map<String, dynamic> _xrayJsonExtra(
   void Function(String param, String message) fail,
 ) {
   final out = {...extra}
-    // They configure the server side; a client's Xray ignores them too.
-    ..remove('noSSEHeader')
-    ..remove('scMaxBufferedPosts')
-    ..remove('scStreamUpServerSecs')
     // Xray puts path, host and mode of the top over those of `extra`, set or
     // not, and reads them from the top without one.
     ..remove('path')
