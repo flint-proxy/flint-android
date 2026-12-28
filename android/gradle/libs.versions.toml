@@ -14,8 +14,7 @@ bouncycastle = "1.87"
 camerax = "1.7.0"
 zxingCpp = "3.2.2"
 # The sentry-android that sentry_flutter (pubspec) brings; bump them together.
-# From 8.69.0 on, Telemetry.kt also has to set isEnableAnrWarningBreadcrumbs = false.
-sentry = "8.68.0"
+sentry = "8.69.1"
 
 [libraries]
 junit = { module = "junit:junit", version.ref = "junit" }
