@@ -139,6 +139,7 @@ object Telemetry {
         options.isEnableAppComponentBreadcrumbs = false
         options.isEnableNetworkEventBreadcrumbs = false
         options.isEnableUserInteractionBreadcrumbs = false
+        options.isEnableAnrWarningBreadcrumbs = false
 
         // No extra context, performance, screenshots, view trees or replay.
         options.isCollectAdditionalContext = false
