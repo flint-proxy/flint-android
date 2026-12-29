@@ -9,12 +9,23 @@ updates:
     schedule:
       interval: weekly
     open-pull-requests-limit: 3
+    groups:
+      # init and analyze must run the same version, so they move together.
+      codeql:
+        patterns:
+          - "github/codeql-action/*"
+      codeql-security:
+        applies-to: security-updates
+        patterns:
+          - "github/codeql-action/*"
   - package-ecosystem: gradle
     directory: /android
     schedule:
       interval: weekly
     open-pull-requests-limit: 3
     ignore:
+      # Moves by hand with sentry_flutter, which brings the same native SDK.
+      - dependency-name: "io.sentry:sentry-android-core"
       - dependency-name: "*"
         update-types:
           - version-update:semver-major
