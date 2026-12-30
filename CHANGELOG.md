@@ -2,12 +2,12 @@
 
 Stable releases of Flint (`io.github.oviron.flint`). Canary builds (`canary-<N>`) are not listed here: each carries its source commit in its own release notes.
 
-## [Unreleased]
+## v1.1.0 - 2026-12-30
 
 ### New
 
 - **Two cores to choose from:** Settings → Advanced → Core now offers mihomo, built in and the default, and Concord, a young core written in Rust that takes less memory. Flint downloads Concord when you pick it, checks its signatures and switches; your profiles stay as they are. The way back is the same button on the mihomo card.
-- **Nothing breaks silently:** if Concord does not start, Flint runs mihomo and says so on Home. Servers with settings Concord does not support are skipped and named on its card.
+- **Nothing breaks silently:** a core that does not start, or that your profile does not come up with, is taken back: the core before runs again, with the VPN on, and Flint says why. Servers with settings Concord does not support are skipped and named on its card.
 
 ### Changed
 
