@@ -50,21 +50,25 @@ Flint запускает прокси-ядро внутри Android **напря
 <div align="center">
 <table>
   <tr>
-    <td align="center" width="33%">
+    <td align="center" width="25%">
       <picture>
         <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/android-dashboard-dark.png">
         <source media="(prefers-color-scheme: light)" srcset="docs/screenshots/android-dashboard-light.png">
-        <img src="docs/screenshots/android-dashboard-dark.png" alt="Главный экран" width="240">
+        <img src="docs/screenshots/android-dashboard-dark.png" alt="Главный экран" width="200">
       </picture>
       <br><sub><b>Главный экран</b> — статус подключения, выход и профиль</sub>
     </td>
-    <td align="center" width="33%">
-      <img src="docs/screenshots/android-proxies-dark.png" alt="Серверы" width="240">
+    <td align="center" width="25%">
+      <img src="docs/screenshots/android-proxies-dark.png" alt="Серверы" width="200">
       <br><sub><b>Серверы</b> — группы, протоколы и замер задержки</sub>
     </td>
-    <td align="center" width="33%">
-      <img src="docs/screenshots/android-theme-dark.png" alt="Внешний вид и иконка Капитан Флинт" width="240">
+    <td align="center" width="25%">
+      <img src="docs/screenshots/android-theme-dark.png" alt="Внешний вид и иконка Капитан Флинт" width="200">
       <br><sub><b>Внешний вид</b> — Material You и иконка «Капитан Флинт»</sub>
+    </td>
+    <td align="center" width="25%">
+      <img src="docs/screenshots/android-core-dark.png" alt="Выбор ядра" width="200">
+      <br><sub><b>Ядро</b> — mihomo или Concord</sub>
     </td>
   </tr>
 </table>
