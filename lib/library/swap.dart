@@ -19,10 +19,13 @@ typedef CoreRecycle = ({
 /// replaced under a running one (it keeps the file it loaded). With
 /// [wasRunning] the VPN is stopped first, so no foreground tunnel is
 /// orphaned, and started again; the profile is applied either way.
+/// Until [keepsWish] is off, an app that dies meanwhile starts the tunnel at its
+/// next launch; with it on, the caller ends that once it knows the outcome.
 /// [via] stands in for the app's service in tests, where there is none.
 Future<void> recycleRemote({
   required bool wasRunning,
   required CoreRecycle recycle,
+  bool keepsWish = false,
   @visibleForTesting Service? via,
 }) async {
   final svc = via ?? service;
@@ -45,7 +48,7 @@ Future<void> recycleRemote({
   // Reconnect and init it the way a core restart does, which also restarts
   // the tunnel.
   await recycle.restartCore(wasRunning);
-  if (wasRunning) await preferences.setTunnelToResume(false);
+  if (wasRunning && !keepsWish) await preferences.setTunnelToResume(false);
 }
 
 // Keeps the [keep] newest installed versions per label plus the active one;

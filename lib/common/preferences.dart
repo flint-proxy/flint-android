@@ -218,11 +218,9 @@ class Preferences {
     }
   }
 
-  Future<bool> takeTunnelToResume() async {
+  Future<bool> getTunnelToResume() async {
     final preferences = await sharedPreferencesCompleter.future;
-    final value = preferences?.getBool('tunnelToResume') ?? false;
-    if (value) await setTunnelToResume(false);
-    return value;
+    return preferences?.getBool('tunnelToResume') ?? false;
   }
 
   /// Device values the other local build of the app hands over with its data;

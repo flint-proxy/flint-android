@@ -22,8 +22,8 @@ class _EngineCardsState extends ConsumerState<EngineCards> {
   @override
   void initState() {
     super.initState();
-    // Read again whenever the page opens: the servers left out change with
-    // the profile, not with the connection.
+    // Read again when the page opens and when the core takes a config: the
+    // servers left out change with the profile, not with the connection.
     unawaited(
       Future(() {
         if (mounted) ref.invalidate(runningCoreProvider);
@@ -32,14 +32,20 @@ class _EngineCardsState extends ConsumerState<EngineCards> {
   }
 
   @override
-  Widget build(BuildContext context) => const Column(
-    crossAxisAlignment: CrossAxisAlignment.stretch,
-    spacing: IskraSpace.s3,
-    children: [
-      _EngineCard(label: kLibMihomo),
-      _EngineCard(label: kLibConcord),
-    ],
-  );
+  Widget build(BuildContext context) {
+    ref.listen(
+      appliedCoreProvider.select((s) => s.config),
+      (_, _) => ref.invalidate(runningCoreProvider),
+    );
+    return const Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: IskraSpace.s3,
+      children: [
+        _EngineCard(label: kLibMihomo),
+        _EngineCard(label: kLibConcord),
+      ],
+    );
+  }
 }
 
 /// What the card of an engine offers.

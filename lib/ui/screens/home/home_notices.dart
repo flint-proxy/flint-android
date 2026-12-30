@@ -177,7 +177,7 @@ class CoreProblemCard extends ConsumerWidget {
             label: l10n.setEngineStay(engineName(running.label)),
             variant: IskraButtonVariant.text,
             onPressed: () => unawaited(
-              ref.read(libraryControllerProvider.notifier).keepRunning(running),
+              ref.read(engineSwitchProvider.notifier).stay(running),
             ),
           )
         else if (running.loadFailure != null)

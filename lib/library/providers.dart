@@ -6,6 +6,7 @@ import 'package:flint/library/model.dart';
 import 'package:flint/library/releases_client.dart';
 import 'package:flint/library/swap.dart';
 import 'package:flint/providers/core_failure.dart';
+import 'package:flint/providers/profile_refusal.dart';
 import 'package:flint/providers/providers.dart';
 import 'package:dio/dio.dart' show CancelToken;
 import 'package:flutter/foundation.dart' show visibleForTesting;
@@ -137,24 +138,19 @@ class LibraryController extends Notifier<void> {
   /// the tunnel does not come up with it, the core before is brought back and
   /// [CoreDidNotStart] says why.
   Future<void> change(CorePick next, {required bool wasRunning}) async {
-    final before = await picked();
+    final before = await inUse();
     try {
-      await _pick(next);
-      await recycle(wasRunning: wasRunning);
-      final reason = await failureOf(next, wasRunning: wasRunning);
+      final reason = await _tryRun(next, wasRunning: wasRunning);
       if (reason == null) return;
       commonPrint.log('$next did not start: $reason');
-      await _pick(before);
       // Its stand-in may be the core before, with the tunnel up.
-      if (await failureOf(before, wasRunning: wasRunning) != null) {
-        await recycle(wasRunning: wasRunning);
-      }
-      throw CoreDidNotStart(
-        next,
-        reason,
-        restored: await failureOf(before, wasRunning: wasRunning) == null,
-      );
+      await _pick(before);
+      final back =
+          await _failure(before, wasRunning: wasRunning) == null ||
+          await _tryRun(before, wasRunning: wasRunning) == null;
+      throw CoreDidNotStart(next, reason, restored: back);
     } finally {
+      if (wasRunning) await preferences.setTunnelToResume(false);
       ref.invalidate(selectedEngineProvider);
       ref.invalidate(activeLibraryDirsProvider);
       ref.invalidate(installedLibrariesProvider);
@@ -162,8 +158,33 @@ class LibraryController extends Notifier<void> {
     }
   }
 
+  // Whatever goes wrong once the pick is written is a core that did not start.
+  Future<String?> _tryRun(CorePick pick, {required bool wasRunning}) async {
+    try {
+      await _pick(pick);
+      await recycle(wasRunning: wasRunning);
+    } catch (e) {
+      return errorText(e);
+    }
+    return _failure(pick, wasRunning: wasRunning);
+  }
+
+  Future<String?> _failure(CorePick pick, {required bool wasRunning}) async {
+    try {
+      return await failureOf(pick, wasRunning: wasRunning);
+    } catch (e) {
+      return errorText(e);
+    }
+  }
+
+  /// The core to come back to: the one that runs, which is not the one picked
+  /// when that did not load; the one picked while none runs.
   @visibleForTesting
-  Future<CorePick> picked() async {
+  Future<CorePick> inUse() async {
+    if (ref.read(coreStatusProvider) == CoreStatus.connected) {
+      final running = await LibraryPlugin.instance.runningCore();
+      if (running != null) return CorePick(running.label, running.selectedDir);
+    }
     final label = await LibraryPlugin.instance.selectedEngine();
     return CorePick(label, (await LibraryPlugin.instance.activeDirs())[label]);
   }
@@ -183,6 +204,7 @@ class LibraryController extends Notifier<void> {
   Future<void> recycle({required bool wasRunning}) => recycleRemote(
     wasRunning: wasRunning,
     recycle: ref.read(runControllerProvider).coreRecycle,
+    keepsWish: true,
   );
 
   /// Why [pick] is not what runs now; null when it is, and the tunnel with it
@@ -199,14 +221,17 @@ class LibraryController extends Notifier<void> {
     final source = pick.dir == null
         ? RunningCoreSource.bundled
         : RunningCoreSource.selected;
-    if (running.label != pick.label || running.source != source) {
+    if (running.label != pick.label ||
+        running.selectedDir != pick.dir ||
+        running.source != source) {
       return running.loadFailure?.reason ??
           appLocalizations.libNotAttached('$pick');
     }
     if (wasRunning &&
         !ref.read(isStartProvider) &&
         ref.read(runControllerProvider).wantsOn) {
-      return ref.read(coreFailureProvider) ??
+      return ref.read(profileApplyResultProvider)?.failure ??
+          ref.read(coreFailureProvider) ??
           appLocalizations.setEngineNoTunnel;
     }
     return null;

@@ -30,17 +30,28 @@ class _Phone extends LibraryController {
   /// Picks after which the core's process does not answer at all.
   final Set<CorePick> silent;
 
+  /// Picks whose restart throws.
+  final Set<CorePick> throwing;
+
   _Phone(
     this.pick, {
     this.tunnel = true,
     this.broken = const {},
     this.tunnelless = const {},
     this.silent = const {},
+    this.throwing = const {},
   }) : running = pick;
+
+  @override
+  Future<CorePick> inUse() async => running;
 
   @override
   Future<void> recycle({required bool wasRunning}) async {
     recycles++;
+    if (throwing.contains(pick)) {
+      tunnel = false;
+      throw StateError('no service');
+    }
     running = broken.contains(pick) ? _mihomo : pick;
     tunnel =
         wasRunning && !tunnelless.contains(running) && !silent.contains(pick);
@@ -141,6 +152,28 @@ void main() {
     expect(p.pick, _mihomo);
   });
 
+  test('a restart that throws is taken back like any other', () async {
+    final p = await phone(_Phone(_mihomo, throwing: {_concordA}));
+    p.running = _mihomo;
+    await expectLater(
+      p.change(_concordA, wasRunning: true),
+      didNotStart(restored: true),
+    );
+    expect((p.pick, p.running, p.tunnel), (_mihomo, _mihomo, true));
+  });
+
+  test('comes back to the core that ran, not to a pick that failed', () async {
+    // Concord was picked but did not load; mihomo has run since.
+    const newer = CorePick(kLibMihomo, '/libs/mihomo-v2');
+    final p = await phone(_Phone(_concordA, tunnelless: {newer}));
+    p.running = _mihomo;
+    await expectLater(
+      p.change(newer, wasRunning: true),
+      didNotStart(restored: true),
+    );
+    expect((p.pick, p.running), (_mihomo, _mihomo));
+  });
+
   test('when nothing comes back, it says so', () async {
     final p = await phone(_Phone(_mihomo, tunnelless: {_concordA, _mihomo}));
     await expectLater(
@@ -163,17 +196,20 @@ void main() {
       CorePick pick,
       RunningCore? running, {
       CoreStatus status = CoreStatus.connected,
+      void Function(StatusQueue lane)? wished,
     }) {
       final container = ProviderContainer(
         overrides: [
           runningCoreProvider.overrideWith((_) async => running),
           coreStatusProvider.overrideWithBuild((_, _) => status),
+          isStartProvider.overrideWithValue(false),
         ],
       );
+      wished?.call(container.read(statusQueueProvider));
       addTearDown(container.dispose);
       return container
           .read(libraryControllerProvider.notifier)
-          .failureOf(pick, wasRunning: false);
+          .failureOf(pick, wasRunning: wished != null);
     }
 
     test('the picked version runs', () async {
@@ -215,6 +251,42 @@ void main() {
           const RunningCore(selectedDir: null, cores: ['bundled']),
         ),
         isNotNull,
+      );
+    });
+
+    test('another version of the picked engine runs', () async {
+      expect(
+        await failure(
+          _concordB,
+          RunningCore(
+            label: kLibConcord,
+            selectedDir: _concordA.dir,
+            cores: const ['selected'],
+          ),
+        ),
+        isNotNull,
+      );
+    });
+
+    test('a start that did not run is a failure, a stop is not', () async {
+      const running = RunningCore(selectedDir: null, cores: ['bundled']);
+      expect(
+        await failure(
+          _mihomo,
+          running,
+          wished: (lane) => lane.failed(lane.want(true).seq),
+        ),
+        isNotNull,
+      );
+      expect(
+        await failure(
+          _mihomo,
+          running,
+          wished: (lane) => lane
+            ..want(true)
+            ..want(false),
+        ),
+        isNull,
       );
     });
 

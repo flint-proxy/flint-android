@@ -185,7 +185,7 @@ class AppController {
     await _run.syncRunState();
     commonPrint.log('init status');
     // The app died while it replaced the core under a running tunnel.
-    final resumes = await preferences.takeTunnelToResume();
+    final resumes = await preferences.getTunnelToResume();
     final running = _ref.read(isStartProvider);
     final decisions = _ref.read(engineDecisionsProvider);
     final rules = _ref.read(networkRulesSettingsProvider).enabled;
@@ -205,6 +205,7 @@ class AppController {
                 !_ref.read(networkRulesSettingsProvider).enabled ||
                 decisions.allowsOwnStart(),
     );
+    if (resumes) await preferences.setTunnelToResume(false);
   }
 
   Future<List<Package>> getPackages() async {
