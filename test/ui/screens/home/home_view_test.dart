@@ -44,7 +44,7 @@ void main() {
     expect(find.text('Подключено'), findsOneWidget);
     expect(find.text('00:00:14'), findsOneWidget);
     expect(text('Проверено через VPN'), findsOneWidget);
-    expect(text('45.142.164.71'), findsOneWidget);
+    expect(text('203.0.113.71'), findsOneWidget);
     expect(text('↓\u00a00\u00a0Б/с'), findsOneWidget);
     // «По правилам» is the usual mode and gets no chip.
     expect(find.text('По правилам'), findsNothing);

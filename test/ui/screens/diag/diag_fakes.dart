@@ -18,7 +18,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 TrackerInfo tracker(
   String id, {
   String host = '',
-  String ip = '178.217.98.148',
+  String ip = '198.51.100.148',
   String port = '853',
   String process = '',
   List<String> chains = const ['DIRECT'],
@@ -164,7 +164,7 @@ class FakeDiagSource extends DiagSource {
   probeIp() async => (
     result:
         probe ??
-        Result.success(const IpInfo(ip: '45.142.164.71', countryCode: 'NL')),
+        Result.success(const IpInfo(ip: '203.0.113.71', countryCode: 'NL')),
     route: probeRoute,
     took: probeTook,
     coreProbe: coreProbe,

@@ -309,7 +309,7 @@ class _Status extends ConsumerWidget {
   }
 }
 
-/// "🇳🇱 45.142.164.71 · ↓ 12 KB/s ↑ 3 KB/s ›": opens diagnostics.
+/// "🇳🇱 203.0.113.71 · ↓ 12 KB/s ↑ 3 KB/s ›": opens diagnostics.
 class _TrafficLine extends ConsumerWidget {
   const _TrafficLine();
 

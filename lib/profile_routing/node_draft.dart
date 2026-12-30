@@ -512,7 +512,7 @@ String nodeTypeLabel(String type) => switch (type.toLowerCase()) {
   final lower => type == lower ? type.toUpperCase() : type,
 };
 
-/// «VLESS · 45.142.164.71»: a node's protocol and address.
+/// «VLESS · 203.0.113.71»: a node's protocol and address.
 String nodeSummary(Map<String, dynamic> proxy) {
   final type = nodeTypeLabel((proxy['type'] ?? '').toString());
   final server = proxy['server']?.toString() ?? '';

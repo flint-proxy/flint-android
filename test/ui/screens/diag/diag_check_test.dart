@@ -53,7 +53,7 @@ void main() {
     expect(state.running, isFalse);
     expect(state.checked, isTrue);
     expect(state.internetMs, isNotNull);
-    expect(state.ip?.ip, '45.142.164.71');
+    expect(state.ip?.ip, '203.0.113.71');
     expect(state.dnsOk, isTrue);
   });
 

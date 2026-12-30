@@ -14,7 +14,7 @@ import 'package:flutter_test/flutter_test.dart';
 
 const verifiedCheck = NetworkDetectionState(
   isLoading: false,
-  ipInfo: IpInfo(ip: '45.142.164.71', countryCode: 'NL'),
+  ipInfo: IpInfo(ip: '203.0.113.71', countryCode: 'NL'),
   route: CheckRoute.viaCore,
 );
 

@@ -28,9 +28,9 @@ void main() {
   group('domains', () {
     test('a bare domain matches with subdomains, as the design shows', () {
       expectGuess(
-        'auberge78.space',
+        'example-site.org',
         RuleAction.DOMAIN_SUFFIX,
-        'auberge78.space',
+        'example-site.org',
         alternatives: const [
           RuleAction.DOMAIN_SUFFIX,
           RuleAction.DOMAIN,
@@ -223,9 +223,9 @@ void main() {
   group('IP addresses', () {
     test('a bare IPv4 becomes a /32 host route', () {
       expectGuess(
-        '45.142.164.71',
+        '203.0.113.71',
         RuleAction.IP_CIDR,
-        '45.142.164.71/32',
+        '203.0.113.71/32',
         alternatives: const [RuleAction.IP_CIDR, RuleAction.SRC_IP_CIDR],
       );
     });
@@ -331,13 +331,13 @@ void main() {
   group('normalizeRuleValue', () {
     test('every offered alternative accepts the input', () {
       const inputs = [
-        'auberge78.space',
+        'example-site.org',
         '.example.com',
         '*.example.com',
         'youtube',
         'ru',
         'category-ads-all',
-        '45.142.164.71',
+        '203.0.113.71',
         '2001:db8::1',
         '443',
         '80,443',

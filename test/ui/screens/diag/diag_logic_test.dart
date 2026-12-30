@@ -34,7 +34,7 @@ void main() {
   });
 
   test('the address is the host, else the IP, with its port', () {
-    expect(connectionAddress(tracker('a')), '178.217.98.148:853');
+    expect(connectionAddress(tracker('a')), '198.51.100.148:853');
     expect(
       connectionAddress(tracker('a', host: 'example.com', port: '443')),
       'example.com:443',
@@ -62,7 +62,7 @@ void main() {
     test('an IP becomes a single-address CIDR', () {
       final v4 = addressRuleFor(tracker('a'))!;
       expect(v4.type, RuleAction.IP_CIDR);
-      expect(v4.value, '178.217.98.148/32');
+      expect(v4.value, '198.51.100.148/32');
       final v6 = addressRuleFor(tracker('a', ip: '2001:db8::1'))!;
       expect(v6.type, RuleAction.IP_CIDR6);
       expect(v6.value, '2001:db8::1/128');
@@ -79,7 +79,7 @@ void main() {
   });
 
   group('address rule edits', () {
-    const rule = AddressRule(RuleAction.IP_CIDR, '178.217.98.148');
+    const rule = AddressRule(RuleAction.IP_CIDR, '198.51.100.148');
     // An imported profile: LAN first, an app routed to its own group, a
     // country rule and the fallback.
     const profile = '''
@@ -98,11 +98,11 @@ rules:
     test('the line targets the exit group, DIRECT or REJECT', () {
       expect(
         addressRoutingRule(rule, toVpn, 'Proxy').serialize(),
-        'IP-CIDR,178.217.98.148/32,Proxy,no-resolve',
+        'IP-CIDR,198.51.100.148/32,Proxy,no-resolve',
       );
       expect(
         addressRoutingRule(rule, toBlock, 'Proxy').serialize(),
-        'IP-CIDR,178.217.98.148/32,REJECT,no-resolve',
+        'IP-CIDR,198.51.100.148/32,REJECT,no-resolve',
       );
       expect(
         addressRoutingRule(
@@ -122,7 +122,7 @@ rules:
       final added = doc.withRulesPatched(placed.rules);
       expect(lines(added), [
         'IP-CIDR,192.168.0.0/16,DIRECT,no-resolve',
-        'IP-CIDR,178.217.98.148/32,REJECT,no-resolve',
+        'IP-CIDR,198.51.100.148/32,REJECT,no-resolve',
         'PROCESS-NAME,com.example,Work',
         'GEOIP,RU,DIRECT',
         'MATCH,Proxy',
@@ -152,7 +152,7 @@ rules:
           [for (final r in placed.rules) r.serialize()],
           block,
           host: '',
-          ip: '178.217.98.148',
+          ip: '198.51.100.148',
           port: '853',
           process: '',
           inbound: 'Tun',

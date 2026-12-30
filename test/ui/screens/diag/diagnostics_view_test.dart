@@ -95,7 +95,7 @@ void main() {
     expect(find.text('Проверка'), findsOneWidget);
     expect(find.text('только что'), findsOneWidget);
     expect(find.text('Интернет через VPN'), findsOneWidget);
-    expect(find.text('🇳🇱 45.142.164.71'), findsOneWidget);
+    expect(find.text('🇳🇱 203.0.113.71'), findsOneWidget);
     expect(find.text('отвечает'), findsOneWidget);
     expect(find.text('Качество IP'), findsOneWidget);
     expect(find.text('открыть'), findsOneWidget);
@@ -103,7 +103,7 @@ void main() {
       expect(segment(label), findsOneWidget);
     }
     expect(find.text('3 АКТИВНЫХ'), findsOneWidget);
-    expect(find.text('178.217.98.148:853'), findsOneWidget);
+    expect(find.text('198.51.100.148:853'), findsOneWidget);
     expect(find.text('Мимо VPN'), findsNWidgets(3));
     expect(find.text('Перезапустить ядро'), findsOneWidget);
     expect(find.text('Расход ресурсов'), findsOneWidget);
