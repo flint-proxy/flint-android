@@ -2,6 +2,7 @@ package io.github.oviron.flint.service.contract
 
 import com.google.gson.JsonObject
 import java.net.Socket
+import java.net.SocketException
 import java.time.OffsetDateTime
 import org.junit.After
 import org.junit.AfterClass
@@ -75,7 +76,7 @@ class TrafficContractTest {
         opened.last().getOutputStream().write(ByteArray(20_000))
         val input = opened.last().getInputStream()
         var left = 20_000
-        while (left > 0) left -= input.read(ByteArray(left))
+        while (left > 0) left -= input.read(ByteArray(left)).also { assertTrue("it ended early", it > 0) }
         rig.until("the bytes") {
             connections().any { it.get("upload").asLong >= 20_000 && it.get("download").asLong >= 20_000 }
         }
@@ -118,7 +119,13 @@ class TrafficContractTest {
         assertTrue(rig.call("closeConnection", one.get("id").asString).flag)
         rig.until("one left") { connections().map { it.getAsJsonObject("metadata").get("host").asString } == listOf("other.test") }
         opened.first().soTimeout = 3000
-        assertEquals(-1, runCatching { opened.first().getInputStream().read() }.getOrDefault(-1))
+        // An end or a reset; a socket left hanging throws a timeout, which fails.
+        val end = try {
+            opened.first().getInputStream().read()
+        } catch (_: SocketException) {
+            -1
+        }
+        assertEquals(-1, end)
         // Gone, and never there: the rest stays.
         rig.call("closeConnection", one.get("id").asString)
         rig.call("closeConnection", "no such id")

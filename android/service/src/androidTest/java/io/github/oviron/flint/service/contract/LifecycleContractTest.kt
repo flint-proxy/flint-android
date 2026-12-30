@@ -77,12 +77,16 @@ class LifecycleContractTest {
         for (broken in listOf("", "{", "[]", "null", "42", """{"method":5}""")) {
             val answers = CopyOnWriteArrayList<String?>()
             rig.core.invokeAction(broken) { answers.add(it) }
-            Thread.sleep(150)
-            assertTrue("$broken: ${answers.size} answers", answers.size <= 1)
+            rig.until("an answer to '$broken'") { answers.isNotEmpty() }
+            Thread.sleep(100)
+            assertEquals("$broken: $answers", 1, answers.size)
+            assertEquals(-1, Reply(answers.single()!!).code)
         }
         for (method in listOf("setupConfig", "changeProxy", "testDelay", "validateConfig", "getExternalProvider")) {
             for (data in listOf(JsonNull.INSTANCE, JsonPrimitive(7), JsonPrimitive("{"), JsonPrimitive(""))) {
-                rig.call(method, data)
+                val reply = rig.call(method, data)
+                val quiet = method == "getExternalProvider" && reply.text.isEmpty()
+                assertTrue("$method of $data: ${reply.raw}", quiet || reply.code != 0 || reply.text.isNotEmpty())
             }
         }
         assertEquals(-1, rig.call("noSuchAction").code)
@@ -102,18 +106,22 @@ class LifecycleContractTest {
         rig.mustApply(net.config())
         val methods = listOf("getProxies", "getTraffic", "getIsInit", "getMemory", "getConnections", "queryExternalProviders")
         val all = CountDownLatch(300)
-        val answers = java.util.concurrent.ConcurrentHashMap<String, Int>()
+        val answers = java.util.concurrent.atomic.AtomicIntegerArray(300)
         repeat(300) { i ->
             val method = methods[i % methods.size]
-            rig.core.invokeAction(rig.action(method, JsonNull.INSTANCE, "many#$i")) {
-                answers.merge(Reply(it!!).json.get("id").asString, 1, Int::plus)
+            // Half of them under one id: each is answered all the same.
+            val id = if (i % 2 == 0) "same" else "many#$i"
+            rig.core.invokeAction(rig.action(method, JsonNull.INSTANCE, id)) {
+                val reply = Reply(it!!)
+                if (reply.json.get("id").asString == id && reply.json.get("method").asString == method) {
+                    answers.incrementAndGet(i)
+                }
                 all.countDown()
             }
         }
-        assertTrue("${answers.size} of 300", all.await(30, TimeUnit.SECONDS))
+        assertTrue("${300 - all.count} of 300", all.await(30, TimeUnit.SECONDS))
         Thread.sleep(300)
-        assertEquals(300, answers.size)
-        assertTrue(answers.values.all { it == 1 })
+        assertEquals(List(300) { 1 }, List(300) { answers.get(it) })
     }
 
     @Test
@@ -129,6 +137,19 @@ class LifecycleContractTest {
         assertTrue(rig.call("startListener").flag)
         rig.until("the port again") { open(net.port) }
         assertTrue(rig.call("stopListener").flag)
+    }
+
+    @Test
+    fun h_a_stop_right_after_a_quick_setup_holds() {
+        java.io.File(rig.home, "config.yaml").writeText(net.config())
+        val init = rig.params("home-dir" to rig.home.path, "version" to 34)
+        val setup = rig.params("selected-map" to emptyMap<String, String>(), "test-url" to "", "generation" to rig.nextGeneration())
+        val done = CountDownLatch(1)
+        rig.core.quickSetup(init, setup) { done.countDown() }
+        assertTrue(done.await(30, TimeUnit.SECONDS))
+        assertTrue(rig.call("stopListener").flag)
+        Thread.sleep(500)
+        assertFalse(open(net.port))
     }
 
     @Test

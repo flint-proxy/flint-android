@@ -27,6 +27,16 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
+      - name: Check the inputs
+        env:
+          CORE: ${{ inputs.core }}
+          ARTIFACT: ${{ inputs.artifact }}
+        run: |
+          case $CORE in
+            mihomo | concord) ;;
+            '') [ -z "$ARTIFACT" ] || { echo "::error::core must name what the artifact holds"; exit 1; } ;;
+            *) echo "::error::core must be mihomo or concord"; exit 1 ;;
+          esac
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
@@ -60,7 +70,6 @@ jobs:
           CORE: ${{ inputs.core }}
           LIBRARY: ${{ runner.temp }}/library
         run: |
-          case $CORE in mihomo | concord) ;; *) echo "::error::core must be mihomo or concord"; exit 1 ;; esac
           aar=$(find "$LIBRARY" -name '*.aar' | head -1)
           [ -n "$aar" ] || { echo "::error::no .aar in the artifact"; exit 1; }
           find android/core/libs -name "lib$CORE-android-v*" -delete
@@ -88,4 +97,4 @@ jobs:
           target: google_apis
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none -no-snapshot
           disable-animations: true
-          script: bash scripts/core_contract.sh $CORE
+          script: bash scripts/core_contract.sh ${CORE:+"$CORE"}

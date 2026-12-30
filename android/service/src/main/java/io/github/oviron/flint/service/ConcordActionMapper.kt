@@ -7,6 +7,7 @@ import com.google.gson.JsonObject
 import com.google.gson.JsonParser
 import com.google.gson.JsonPrimitive
 import java.time.Instant
+import java.util.concurrent.atomic.AtomicLong
 
 /**
  * Pure Kotlin translator between Flint's `Action` wire format
@@ -21,7 +22,12 @@ object ConcordActionMapper {
         val actionMethod: String,
         val rpcMethod: String,
         val jsonRpc: String,
+        // What the core is asked under. The id of an action is the caller's: it
+        // may be empty or used twice at once.
+        val rpcId: String = id,
     )
+
+    private val rpcCounter = AtomicLong()
 
     data class ProxiesTranslation(
         val proxiesJson: String,
@@ -68,7 +74,7 @@ object ConcordActionMapper {
         }
 
         val (rpcMethod, params) = mapped ?: return null
-        return buildRpc(id, method, rpcMethod, params)
+        return buildRpc(id, method, rpcMethod, params, rpcId = "$id~${rpcCounter.incrementAndGet()}")
     }
 
     /**
@@ -83,14 +89,37 @@ object ConcordActionMapper {
             rawData.isJsonPrimitive && rawData.asJsonPrimitive.isString -> parseObject(rawData.asString)
             else -> null
         } ?: return "$method: not an object"
-        // An absent name must not pass for an empty one, which lets go of the pick.
-        return PROXY_NAME.takeIf { method == "changeProxy" && !src.has(it) }?.let { "$method: no $it" }
+        val wrong = when (method) {
+            // An absent name must not pass for an empty one, which lets go of the pick.
+            "changeProxy" -> listOf("group-name", PROXY_NAME).firstOrNull { !src.isText(it) }
+            "testGroups" -> "group-names".takeUnless { src.get(it)?.isJsonArray == true }
+            "setupConfig", "updateConfig" -> GENERATION.takeUnless { src.get(it).isAbsentOrNumber() }
+            else -> null
+        } ?: "timeout".takeUnless { src.get(it).isAbsentOrNumber() }
+        return wrong?.let { "$method: no valid $it" }
     }
 
-    fun buildRpc(id: String, actionMethod: String, rpcMethod: String, params: JsonObject): RpcRequest {
+    private fun JsonObject.isText(key: String): Boolean =
+        get(key)?.takeIf { it.isJsonPrimitive }?.asJsonPrimitive?.isString == true
+
+    private fun JsonElement?.isAbsentOrNumber(): Boolean =
+        this == null || isJsonNull || (isJsonPrimitive && asJsonPrimitive.isNumber)
+
+    /** Whether the core never got the request or its answer was lost; an answer of its own is not that. */
+    fun isTransportError(rpcResponseJson: String): Boolean =
+        parseObject(rpcResponseJson)?.get("error")?.takeIf { it.isJsonObject }?.asJsonObject
+            ?.get("code")?.takeIf { it.isJsonPrimitive }?.asInt == TRANSPORT_ERROR
+
+    fun buildRpc(
+        id: String,
+        actionMethod: String,
+        rpcMethod: String,
+        params: JsonObject,
+        rpcId: String = id,
+    ): RpcRequest {
         val rpc = JsonObject().apply {
             addProperty("jsonrpc", "2.0")
-            addProperty("id", id)
+            addProperty("id", rpcId)
             addProperty("method", rpcMethod)
             add("params", params)
         }.toString()
@@ -99,6 +128,7 @@ object ConcordActionMapper {
             actionMethod = actionMethod,
             rpcMethod = rpcMethod,
             jsonRpc = rpc,
+            rpcId = rpcId,
         )
     }
 
@@ -674,6 +704,9 @@ object ConcordActionMapper {
     private const val METHOD_NOT_FOUND = -32601
 
     private const val GLOBAL = "GLOBAL"
+    // What ConcordEventMapper.rpcErrorJson makes up for the core.
+    private const val TRANSPORT_ERROR = -1
+    private const val GENERATION = "generation"
     private const val PROXY_NAME = "proxy-name"
     private val OBJECT_ACTIONS = setOf("setupConfig", "updateConfig", "changeProxy", "testDelay", "testGroups")
 

@@ -40,7 +40,7 @@ for core in "${cores[@]}"; do
     out=$(adb shell am instrument -w -e core "$core" -e class "io.github.oviron.flint.service.contract.$class" \
       $package/androidx.test.runner.AndroidJUnitRunner 2>&1 | tr -d '\r') || true
     # The instrumentation always exits with 0: only its last line tells.
-    if grep -Eq '^OK \([0-9]+ tests?\)' <<<"$out"; then
+    if grep -Eq '^OK \([1-9][0-9]* tests?\)' <<<"$out"; then
       echo "ok      $core $class $(grep -Eo '^OK \(.*' <<<"$out")"
     else
       echo "FAILED  $core $class"

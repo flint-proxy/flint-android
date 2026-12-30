@@ -89,6 +89,7 @@ class TunContractTest {
         val before = tuns()
         repeat(3) {
             assertNull(startTun())
+            assertTrue("no TUN among our files", tuns() > before)
             assertEquals(9, echo())
             rig.core.stopTun()
             rig.until("the TUN closed") { tuns() == before }
