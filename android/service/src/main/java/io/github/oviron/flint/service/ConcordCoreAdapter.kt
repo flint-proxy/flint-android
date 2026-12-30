@@ -133,13 +133,20 @@ class ConcordCoreAdapter(
         val stopsBefore = synchronized(runLock) { stops }
         configExecutor.execute {
             val setupElement = parseElement(setupParamsString)
+            val initElement = parseElement(initParamsString)?.takeIf { it.isJsonObject }
+            val unreadable = ConcordActionMapper.payloadRefusal("setupConfig", setupElement)
+                ?: "initClash: not an object".takeIf { initElement == null }
+            if (unreadable != null) {
+                callback(unreadable)
+                return@execute
+            }
             val gen = extractGeneration(setupElement)
             val staleBeforeInit = gen?.let(::checkGenerationRefusal)
             if (staleBeforeInit != null) {
                 callback(staleBeforeInit)
                 return@execute
             }
-            val initParams = ConcordActionMapper.mapInitParams(parseElement(initParamsString))
+            val initParams = ConcordActionMapper.mapInitParams(initElement)
             val initReq = ConcordActionMapper.buildRpc(
                 client.nextId("quick-init"),
                 "initClash",
@@ -166,19 +173,10 @@ class ConcordCoreAdapter(
                 "config.apply",
                 ConcordActionMapper.mapSetupParams(setupElement, defaultConfigPath()),
             )
-            val applyResp = client.sendRpcSync(applyReq)
-            if (applyResp == null) {
-                callback("config.apply timed out")
-                return@execute
-            }
-            val applyError = ConcordActionMapper.extractRpcError(applyResp)
-            if (applyError == null) {
-                ConcordWarnings.log(applyResp)
-                if (gen != null) advanceAppliedGeneration(gen)
-                configured = true
-                startAfterQuickSetup(stopsBefore)
-            }
-            callback(applyError.orEmpty())
+            val applied = applyNumbered(applyReq, gen)
+            val refusal = if (applied == null) "config.apply timed out" else ConcordActionMapper.extractRpcError(applied)
+            if (refusal == null) startAfterQuickSetup(stopsBefore)
+            callback(refusal.orEmpty())
         }
     }
 
@@ -223,8 +221,8 @@ class ConcordCoreAdapter(
             ConcordActionMapper.extractRpcError(raw)
         }
         if (err != null) {
-            // Not asked at all, the core still holds the descriptor.
-            if (raw != null && ConcordActionMapper.isTransportError(raw)) sendTunStopBestEffort()
+            // One the core never came to run is still held there.
+            if (raw != null) sendTunStopBestEffort()
             Logger.e("ConcordAdapter", "tun.start failed: $err")
             clearPlatformHost()
         } else {
@@ -296,7 +294,9 @@ class ConcordCoreAdapter(
                 answered.countDown()
             }
         }
-        answered.await(START_TIMEOUT_SECONDS, TimeUnit.SECONDS)
+        if (answered.await(START_TIMEOUT_SECONDS, TimeUnit.SECONDS)) return
+        // The caller finds no port and gives the start up: none may open later.
+        client.sendRpc(ConcordActionMapper.buildRpc(client.nextId("quick-stop"), "stopListener", "engine.stop", JsonObject())) {}
     }
 
     private fun handleFenceConfig(id: String, rawData: JsonElement?, callback: (String?) -> Unit) {
@@ -368,17 +368,39 @@ class ConcordCoreAdapter(
             }
             val request = rpcFor(data)
                 ?: return@execute callback(ConcordActionMapper.actionError(id, method, "invalid $method"))
-            val raw = client.sendRpcSync(request)
+            val raw = applyNumbered(request, gen)
                 ?: return@execute callback(ConcordActionMapper.actionError(id, method, "${request.rpcMethod} timed out"))
-            if (ConcordActionMapper.extractRpcError(raw) == null) {
-                if (method == "setupConfig") {
-                    ConcordWarnings.log(raw)
-                    configured = true
-                }
-                if (gen != null) advanceAppliedGeneration(gen)
-            }
             callback(ConcordActionMapper.fromJsonRpcResponse(request, raw))
         }
+    }
+
+    // The answer to [request], a config or a change of it, once it is settled.
+    private fun applyNumbered(request: ConcordActionMapper.RpcRequest, gen: Long?): String? {
+        val answer = client.sendRpcSync(request) ?: return null
+        val lost = gen != null && ConcordActionMapper.isTransportError(answer)
+        // The core may have taken what it could not answer: a refusal would have
+        // the app put the old config back beside it.
+        val raw = if (lost && runsGeneration(gen!!)) ConcordEventMapper.rpcOkJson(request.rpcId) else answer
+        if (ConcordActionMapper.extractRpcError(raw) == null) {
+            if (request.actionMethod == "setupConfig") {
+                ConcordWarnings.log(raw)
+                configured = true
+            }
+            if (gen != null) advanceAppliedGeneration(gen)
+        }
+        return raw
+    }
+
+    // Whether the core runs [gen]. It answers after an apply it is still on.
+    private fun runsGeneration(gen: Long): Boolean {
+        val request = ConcordActionMapper.buildRpc(
+            client.nextId("fence-lost"),
+            "setupConfig",
+            "config.fence",
+            JsonObject().apply { addProperty("generation", gen) },
+        )
+        val result = client.sendRpcSync(request)?.let(::parseObject)?.get("result")?.takeIf { it.isJsonObject }
+        return result?.asJsonObject?.get("applied")?.takeIf { it.isJsonPrimitive }?.asLong == gen
     }
 
     // Null for an action Concord has nothing for, and for one whose data cannot be read.

@@ -57,6 +57,7 @@ object CoreRig {
         }
     }
     val events = CopyOnWriteArrayList<JsonObject>()
+    private val repeated = CopyOnWriteArrayList<String>()
     private val ids = AtomicInteger()
     private var generation = 0L
 
@@ -64,8 +65,10 @@ object CoreRig {
     fun raw(action: String, timeoutS: Long = ANSWER_S): String {
         val done = CountDownLatch(1)
         val answers = CopyOnWriteArrayList<String?>()
+        assertEquals("$label answered twice", emptyList<String>(), repeated)
         core.invokeAction(action) {
             answers.add(it)
+            if (answers.size > 1) repeated.add(action)
             done.countDown()
         }
         assertTrue("$label: no answer in ${timeoutS}s to $action", done.await(timeoutS, TimeUnit.SECONDS))

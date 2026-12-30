@@ -111,6 +111,12 @@ internal object ConcordEventMapper {
         }
     }
 
+    fun rpcOkJson(id: String): String = JsonObject().apply {
+        addProperty("jsonrpc", "2.0")
+        addProperty("id", id)
+        add("result", JsonObject())
+    }.toString()
+
     fun rpcErrorJson(id: String, message: String): String = JsonObject().apply {
         addProperty("jsonrpc", "2.0")
         addProperty("id", id)

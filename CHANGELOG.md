@@ -11,7 +11,7 @@ Stable releases of Flint (`io.github.oviron.flint`). Canary builds (`canary-<N>`
 - **"Port only" on Concord from the tile:** with the app closed, the start said that the port was taken although it was free.
 - **Stopped means stopped:** after a stop, the built-in mihomo core still served its local proxy port, and it opened the port with a profile even before the first start. Neither happens now.
 - **Large profiles on Concord:** a profile that took longer than ten seconds to load was reported as refused, and could still come into force later.
-- **Geo databases on Concord:** **Update the ones in use** now works there too and says how it went; it always failed with an error. It needs Concord `v0.1.1-flint.3` or newer: with an older one, Flint asks you to update the core.
+- **Geo databases on Concord:** **Update the ones in use** now works there too and says how it went; it always failed with an error. It needs Concord `v0.1.1-flint.2` or newer: with an older one, Flint asks you to update the core.
 - **Slow provider updates on Concord:** an update of a provider that took longer than 15 seconds was reported as failed although the core went on with it.
 - **Diagnostics on Concord:** the list of connections no longer comes up empty or stale, a connection shows its DNS mode, the newest DNS queries come first, and the log keeps to the level set for the core.
 - **Providers on Concord:** a server provider and a rule provider with the same name are no longer mixed up.
@@ -20,6 +20,7 @@ Stable releases of Flint (`io.github.oviron.flint`). Canary builds (`canary-<N>`
 
 ### Changed
 
+- **Update Concord:** the first two fixes need Concord `v0.1.1-flint.3`. If Concord is your core, update it in Settings → Advanced → Core.
 - **One contract for both cores:** what Flint expects of a core is now a set of tests that run on a device against the real mihomo and the real Concord, for every change here and before each release of the cores.
 - **Built-in core:** `libmihomo-android v1.19.36-flint.2`; Concord `v0.1.1-flint.3`.
 

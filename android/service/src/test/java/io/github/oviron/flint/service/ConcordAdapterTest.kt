@@ -472,7 +472,7 @@ class ConcordAdapterTest {
     }
 
     @Test
-    fun `a tunnel starts on a config whose answer was lost and the fence found`() {
+    fun `a config whose answer was lost is taken when the core runs it`() {
         val transport = FakeTransport()
         val adapter = ConcordCoreAdapter(transport, syncTimeoutSeconds = 2L)
         transport.onSend.set { session, msg ->
@@ -485,9 +485,11 @@ class ConcordAdapterTest {
             }
             transport.emit(session, """{"jsonrpc":"2.0","id":"$id",$answer}""")
         }
-        awaitReply { cb -> adapter.invokeAction("""{"id":"s","method":"setupConfig","data":{"generation":4}}""", cb) }
-        assertNotNull(adapter.tun(9))
-        awaitReply { cb -> adapter.invokeAction("""{"id":"f","method":"fenceConfig","data":{"generation":5}}""", cb) }
+        // The app puts the old config back at a refusal, so what runs decides.
+        val taken = awaitReply { cb -> adapter.invokeAction("""{"id":"s","method":"setupConfig","data":{"generation":4}}""", cb) }
+        assertEquals("""{"id":"s","method":"setupConfig","code":0,"data":""}""", taken)
+        val refused = awaitReply { cb -> adapter.invokeAction("""{"id":"t","method":"setupConfig","data":{"generation":7}}""", cb) }
+        assertEquals("concord session closed", JsonParser.parseString(refused).asJsonObject.get("data").asString)
         assertNull(adapter.tun(9))
         transport.shutdown()
     }

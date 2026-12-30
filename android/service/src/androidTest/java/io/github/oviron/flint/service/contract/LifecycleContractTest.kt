@@ -140,6 +140,16 @@ class LifecycleContractTest {
     }
 
     @Test
+    fun h_a_quick_setup_that_cannot_be_read_says_so() {
+        val init = rig.params("home-dir" to rig.home.path, "version" to 34)
+        val setup = rig.params("selected-map" to emptyMap<String, String>(), "test-url" to "")
+        for ((first, second) in listOf("{" to setup, init to "{", init to rig.params("generation" to "7"))) {
+            assertNotEquals("$first $second", "", quick(first, second))
+        }
+        assertEquals("slow or fast goes on", 2, rig.group("PROXY").getAsJsonArray("all").count { it.asString in setOf("fast", "slow") })
+    }
+
+    @Test
     fun h_a_stop_right_after_a_quick_setup_holds() {
         java.io.File(rig.home, "config.yaml").writeText(net.config())
         val init = rig.params("home-dir" to rig.home.path, "version" to 34)

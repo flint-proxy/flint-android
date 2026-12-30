@@ -377,8 +377,9 @@ object ConcordActionMapper {
         return JsonObject().apply {
             val home = src.stringOrDefault("home-dir", src.stringOrEmpty("home"))
             addProperty("home", home)
-            val sdk = src.get("version")?.takeIf { it.isJsonPrimitive }?.asInt
-                ?: src.get("sdkInt")?.takeIf { it.isJsonPrimitive }?.asInt
+            val sdk = listOf("version", "sdkInt").firstNotNullOfOrNull { key ->
+                src.get(key)?.takeIf { it.isJsonPrimitive && it.asJsonPrimitive.isNumber }?.asInt
+            }
             if (sdk != null) addProperty("sdkInt", sdk)
         }
     }
