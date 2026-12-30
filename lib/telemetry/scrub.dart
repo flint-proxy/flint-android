@@ -32,6 +32,10 @@ const _sourceExtensions = 'kt|kts|java|dart|go|c|cpp|h|m|swift|js|ts';
 // and Dart counting UTF-16 units never reach it.
 const _token = r'[^\x00-\x20\x7F]{1,512}';
 
+// The core's rule types whose payload names a site, a user or a listener.
+const _namingRules =
+    'Domain|DomainSuffix|DomainKeyword|DomainRegex|DomainWildcard|InUser|InName|RematchName|SubRules|AND|OR|NOT';
+
 // Words that follow `lookup` in errors and are not hosts.
 const _notHosts =
     'failed|error|timeout|timed|is|was|of|for|on|in|to|the|a|an|localhost';
@@ -135,6 +139,25 @@ final _rules = <(RegExp, String)>[
     '<host>',
   ),
   (RegExp(r'(?<=resolve host ")(?![<\[])[^"\r\n]{1,253}(?=")'), '<host>'),
+  // What a rule names, in `(match DomainSuffix/office.example) <source> -->`
+  // and `match DomainSuffix(office.example) using`: a domain in any script,
+  // with dots or without, and rules within a rule.
+  (
+    RegExp(
+      r'(?<=\(match (?:'
+      '$_namingRules'
+      r')/)[^\r\n]+?(?=\) [^ \t\r\n(]+(?:\([^\r\n]{0,256}?\))? --> )',
+    ),
+    '<rule>',
+  ),
+  (
+    RegExp(
+      r'(?<= match (?:'
+      '$_namingRules'
+      r')\()[^\r\n]+?(?=\) using )',
+    ),
+    '<rule>',
+  ),
   // Names of proxies and groups in the core's lines: `dial <proxy> (match …)`,
   // `] dial <proxy> <source>[(app, uid=…)] --> …`, and the chain after
   // `match <rule> using`, `doesn't match any rule using` and `--> <dst>:<port>
@@ -149,13 +172,15 @@ final _rules = <(RegExp, String)>[
   (
     RegExp(
       r'(?<=\] dial )(?!<name>)[^\r\n]+?'
-      r'(?= [^ \t\r\n(]+(?:\([^)\r\n]{0,256}\))? --> )',
+      r'(?= [^ \t\r\n(]+(?:\([^\r\n]{0,256}?\))? --> )',
     ),
     '<name>',
   ),
   (
     RegExp(
-      "(?<=(?: match $_token| doesn't match any rule|--> $_token:[0-9]{1,5}) using )"
+      '(?<=(?: match $_token'
+      r'| match (?:RuleSet|Process[A-Za-z]{4,20})\([^\r\n]{0,512}\)'
+      "| doesn't match any rule|--> $_token:[0-9]{1,5}) using )"
       r'[^\r\n]+',
     ),
     '<name>',
