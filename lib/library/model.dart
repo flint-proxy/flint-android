@@ -250,6 +250,36 @@ class CorePick {
             '${libVersionFromDir(dir!)}';
 }
 
+/// A change of core under a running tunnel, kept on disk until its outcome is
+/// known: an app that dies meanwhile settles it at its next launch.
+class CoreChange {
+  final CorePick before;
+  final CorePick next;
+
+  const CoreChange({required this.before, required this.next});
+
+  /// Null for a record that does not read.
+  static CoreChange? fromJson(Object? json) {
+    if (json case {'before': final before, 'next': final next}) {
+      final from = _pick(before), to = _pick(next);
+      if (from != null && to != null) return CoreChange(before: from, next: to);
+    }
+    return null;
+  }
+
+  static CorePick? _pick(Object? json) => switch (json) {
+    {'label': final String label}
+        when label == kLibMihomo || label == kLibConcord =>
+      CorePick(label, json['dir'] as String?),
+    _ => null,
+  };
+
+  Map<String, Object?> toJson() => {
+    for (final (key, pick) in [('before', before), ('next', next)])
+      key: {'label': pick.label, 'dir': ?pick.dir},
+  };
+}
+
 /// A core that was picked did not run, or the tunnel did not come up with it.
 class CoreDidNotStart implements Exception {
   final CorePick pick;

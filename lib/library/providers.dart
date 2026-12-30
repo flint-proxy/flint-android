@@ -139,16 +139,56 @@ class LibraryController extends Notifier<void> {
   /// [CoreDidNotStart] says why.
   Future<void> change(CorePick next, {required bool wasRunning}) async {
     final before = await inUse();
+    if (wasRunning) {
+      await preferences.setCoreChange(
+        CoreChange(before: before, next: next).toJson(),
+      );
+    }
+    await _settle(
+      before: before,
+      next: next,
+      wasRunning: wasRunning,
+      reason: () => _tryRun(next, wasRunning: wasRunning),
+    );
+  }
+
+  /// Settles a [change] the app died in, once the launch has started the tunnel
+  /// with whichever core was picked by then.
+  Future<void> settleInterrupted(CoreChange change) => _settle(
+    before: change.before,
+    next: change.next,
+    wasRunning: true,
+    reason: () async {
+      final reason = await _failure(change.next, wasRunning: true);
+      // Died before the pick was written, or with the core before back.
+      if (reason != null &&
+          await selected() == change.before &&
+          await _failure(change.before, wasRunning: true) == null) {
+        return null;
+      }
+      return reason;
+    },
+  );
+
+  Future<void> _settle({
+    required CorePick before,
+    required CorePick next,
+    required bool wasRunning,
+    required Future<String?> Function() reason,
+  }) async {
     try {
-      final reason = await _tryRun(next, wasRunning: wasRunning);
-      if (reason == null) return;
-      commonPrint.log('$next did not start: $reason');
+      final failure = await reason();
+      if (failure == null) return;
+      commonPrint.log('$next did not start: $failure');
       final back =
           await _runsAlready(before, wasRunning: wasRunning) ||
           await _tryRun(before, wasRunning: wasRunning) == null;
-      throw CoreDidNotStart(next, reason, restored: back);
+      throw CoreDidNotStart(next, failure, restored: back);
     } finally {
-      if (wasRunning) await preferences.setTunnelToResume(false);
+      if (wasRunning) {
+        await preferences.setTunnelToResume(false);
+        await preferences.setCoreChange(null);
+      }
       ref.invalidate(selectedEngineProvider);
       ref.invalidate(activeLibraryDirsProvider);
       ref.invalidate(installedLibrariesProvider);
@@ -203,6 +243,11 @@ class LibraryController extends Notifier<void> {
         case RunningCoreSource.unknown || null:
       }
     }
+    return selected();
+  }
+
+  @visibleForTesting
+  Future<CorePick> selected() async {
     final label = await LibraryPlugin.instance.selectedEngine();
     return CorePick(label, (await LibraryPlugin.instance.activeDirs())[label]);
   }

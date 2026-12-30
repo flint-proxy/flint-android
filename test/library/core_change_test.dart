@@ -1,6 +1,7 @@
 import 'dart:ui' show Locale;
 
 import 'package:flint/common/constant.dart';
+import 'package:flint/common/preferences.dart';
 import 'package:flint/enum/enum.dart';
 import 'package:flint/l10n/l10n.dart';
 import 'package:flint/library/model.dart';
@@ -9,6 +10,7 @@ import 'package:flint/providers/providers.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 const _concordA = CorePick(kLibConcord, '/libs/concord-v0.1.1-flint.1');
 const _concordB = CorePick(kLibConcord, '/libs/concord-v0.1.1-flint.2');
@@ -42,12 +44,20 @@ class _Phone extends LibraryController {
     this.throwing = const {},
   }) : running = pick;
 
+  /// The change on disk while the core restarts, as an app that dies then
+  /// leaves it.
+  CoreChange? onDisk;
+
   @override
   Future<CorePick> inUse() async => running;
 
   @override
+  Future<CorePick> selected() async => pick;
+
+  @override
   Future<void> recycle({required bool wasRunning}) async {
     recycles++;
+    onDisk = CoreChange.fromJson(await preferences.getCoreChange());
     if (throwing.contains(pick)) {
       tunnel = false;
       throw StateError('no service');
@@ -71,7 +81,11 @@ void main() {
       TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
   const channel = MethodChannel('$packageName/library');
 
-  setUpAll(() => AppLocalizations.load(const Locale('en')));
+  setUpAll(() async {
+    SharedPreferences.setMockInitialValues({});
+    await AppLocalizations.load(const Locale('en'));
+  });
+  setUp(() => preferences.setCoreChange(null));
 
   Future<_Phone> phone(_Phone phone) async {
     final dirs = <String, String?>{phone.pick.label: phone.pick.dir};
@@ -189,6 +203,89 @@ void main() {
     );
     await p.change(_concordA, wasRunning: false);
     expect((p.pick, p.tunnel), (_concordA, false));
+  });
+
+  group('a change the app died in', () {
+    const toMihomo = CoreChange(before: _concordA, next: _mihomo);
+
+    // As the launch leaves it: [picked] runs, with the tunnel if it can.
+    Future<_Phone> launched(
+      CorePick picked, {
+      Set<CorePick> tunnelless = const {},
+      Set<CorePick> broken = const {},
+    }) async {
+      final p = await phone(
+        _Phone(picked, tunnelless: tunnelless, broken: broken),
+      );
+      p.running = broken.contains(picked) ? _mihomo : picked;
+      p.tunnel = !tunnelless.contains(p.running);
+      return p;
+    }
+
+    test('is on disk while the core restarts, and gone after', () async {
+      final p = await phone(_Phone(_concordA));
+      await p.change(_mihomo, wasRunning: true);
+      expect(p.onDisk!.before, _concordA);
+      expect(p.onDisk!.next, _mihomo);
+      expect(await preferences.getCoreChange(), isNull);
+    });
+
+    test('with the tunnel off there is nothing to settle', () async {
+      final p = await phone(_Phone(_concordA, tunnel: false));
+      await p.change(_mihomo, wasRunning: false);
+      expect(p.onDisk, isNull);
+    });
+
+    test('stands when the new core came up at the launch', () async {
+      final p = await launched(_mihomo);
+      await preferences.setCoreChange(toMihomo.toJson());
+      await p.settleInterrupted(toMihomo);
+      expect((p.pick, p.tunnel, p.recycles), (_mihomo, true, 0));
+      expect(await preferences.getCoreChange(), isNull);
+    });
+
+    test('is taken back when the new core refuses the profile', () async {
+      final p = await launched(_mihomo, tunnelless: {_mihomo});
+      await preferences.setCoreChange(toMihomo.toJson());
+      await expectLater(
+        p.settleInterrupted(toMihomo),
+        didNotStart(restored: true),
+      );
+      expect((p.pick, p.running, p.tunnel), (_concordA, _concordA, true));
+      expect(await preferences.getCoreChange(), isNull);
+    });
+
+    test('is taken back when mihomo runs in place of the new core', () async {
+      final p = await launched(_concordA, broken: {_concordA});
+      await expectLater(
+        p.settleInterrupted(const CoreChange(before: _mihomo, next: _concordA)),
+        didNotStart(restored: true),
+      );
+      expect((p.pick, p.tunnel, p.recycles), (_mihomo, true, 0));
+    });
+
+    test('that never got to its pick is no failure', () async {
+      final p = await launched(_concordA);
+      await p.settleInterrupted(toMihomo);
+      expect((p.pick, p.tunnel, p.recycles), (_concordA, true, 0));
+    });
+
+    test('reads back as written; a broken record is none', () {
+      final read = CoreChange.fromJson(toMihomo.toJson())!;
+      expect((read.before, read.next), (_concordA, _mihomo));
+      for (final json in [
+        null,
+        'x',
+        <String, Object?>{},
+        {'before': 1, 'next': 2},
+        {
+          'before': {'label': 'nope'},
+          'next': {'label': kLibMihomo},
+        },
+      ]) {
+        expect(CoreChange.fromJson(json), isNull);
+      }
+    });
   });
 
   group('failureOf', () {

@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:ui' show PlatformDispatcher;
 
+import 'package:flint/library/engine_switch.dart';
 import 'package:flint/providers/own_route.dart';
 import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:flint/common/common.dart';
@@ -67,7 +68,10 @@ class AppController {
     try {
       exited = !await _init();
     } finally {
-      if (!exited) _startup.open();
+      if (!exited) {
+        _startup.open();
+        unawaited(_ref.read(engineSwitchProvider.notifier).resume());
+      }
     }
   }
 
@@ -185,7 +189,9 @@ class AppController {
     await _run.syncRunState();
     commonPrint.log('init status');
     // The app died while it replaced the core under a running tunnel.
-    final resumes = await preferences.getTunnelToResume();
+    final resumes =
+        await preferences.getTunnelToResume() ||
+        await preferences.getCoreChange() != null;
     final running = _ref.read(isStartProvider);
     final decisions = _ref.read(engineDecisionsProvider);
     final rules = _ref.read(networkRulesSettingsProvider).enabled;

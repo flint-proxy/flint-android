@@ -66,6 +66,24 @@ class EngineSwitch extends Notifier<EngineSwitchState?> {
     }
   }
 
+  /// Settles the change of core the app died in, if any. Called once the launch
+  /// is over: a restart of the core waits for it.
+  Future<void> resume() async {
+    final change = CoreChange.fromJson(await preferences.getCoreChange());
+    if (change == null || (state?.busy ?? false)) return;
+    final label = change.next.label;
+    state = EngineSwitchState(label: label, step: EngineStep.switching);
+    try {
+      await ref
+          .read(libraryControllerProvider.notifier)
+          .settleInterrupted(change);
+      state = null;
+    } catch (e) {
+      commonPrint.log('engine $label, after a restart: ${errorText(e)}');
+      state = EngineSwitchState(label: label, error: e);
+    }
+  }
+
   Future<void> _change(String label, Future<CorePick> Function() find) async {
     if (state?.busy ?? false) return;
     try {
