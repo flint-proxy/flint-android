@@ -50,21 +50,25 @@ Looking for macOS, Windows, or Linux? See the companion desktop client: **[oviro
 <div align="center">
 <table>
   <tr>
-    <td align="center" width="33%">
+    <td align="center" width="25%">
       <picture>
         <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/android-dashboard-dark.png">
         <source media="(prefers-color-scheme: light)" srcset="docs/screenshots/android-dashboard-light.png">
-        <img src="docs/screenshots/android-dashboard-dark.png" alt="Home" width="240">
+        <img src="docs/screenshots/android-dashboard-dark.png" alt="Home" width="200">
       </picture>
       <br><sub><b>Home</b> — connection status, exit &amp; profile</sub>
     </td>
-    <td align="center" width="33%">
-      <img src="docs/screenshots/android-proxies-dark.png" alt="Servers" width="240">
+    <td align="center" width="25%">
+      <img src="docs/screenshots/android-proxies-dark.png" alt="Servers" width="200">
       <br><sub><b>Servers</b> — groups, protocols &amp; latency test</sub>
     </td>
-    <td align="center" width="33%">
-      <img src="docs/screenshots/android-theme-dark.png" alt="Appearance" width="240">
+    <td align="center" width="25%">
+      <img src="docs/screenshots/android-theme-dark.png" alt="Appearance" width="200">
       <br><sub><b>Appearance</b> — Material You &amp; Captain Flint icon</sub>
+    </td>
+    <td align="center" width="25%">
+      <img src="docs/screenshots/android-core-dark.png" alt="Core" width="200">
+      <br><sub><b>Core</b> — mihomo or Concord</sub>
     </td>
   </tr>
 </table>
