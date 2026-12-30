@@ -70,17 +70,18 @@ class EngineSwitch extends Notifier<EngineSwitchState?> {
   /// is over: a restart of the core waits for it.
   Future<void> resume() async {
     final change = CoreChange.fromJson(await preferences.getCoreChange());
-    if (change == null || (state?.busy ?? false)) return;
+    // The providers may be gone by the time either wait ends.
+    if (change == null || !ref.mounted || (state?.busy ?? false)) return;
     final label = change.next.label;
     state = EngineSwitchState(label: label, step: EngineStep.switching);
     try {
       await ref
           .read(libraryControllerProvider.notifier)
           .settleInterrupted(change);
-      state = null;
+      if (ref.mounted) state = null;
     } catch (e) {
       commonPrint.log('engine $label, after a restart: ${errorText(e)}');
-      state = EngineSwitchState(label: label, error: e);
+      if (ref.mounted) state = EngineSwitchState(label: label, error: e);
     }
   }
 
