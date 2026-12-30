@@ -110,6 +110,23 @@ void main() {
     expect(h.read(isStartProvider), isTrue);
   });
 
+  test('a start by leave of the network rules needs it again', () async {
+    for (final failed in [false, true]) {
+      final h = harness(isInit: true);
+      await h.controller.launch();
+      var allowed = true;
+      h.run.launchWish(stands: () => allowed);
+      final lane = h.read(statusQueueProvider);
+      if (failed) lane.failed(lane.wish!.seq);
+
+      final recycle = h.run.coreRecycle;
+      await recycle.stop();
+      allowed = false;
+      await recycle.restartCore(true);
+      expect(h.read(isStartProvider), isFalse, reason: 'failed: $failed');
+    }
+  });
+
   test('without one nothing starts by itself', () async {
     final library = _Library();
     final h = harness(

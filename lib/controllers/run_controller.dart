@@ -631,8 +631,9 @@ class RunController {
   /// being a start asked for; with no word, when it went down with the
   /// core's process ([TunnelRun.lostToCrash]); and when it shows as
   /// running. A stop that is the last wish keeps it off.
-  Future<void> restartCore([bool? start]) {
-    if (start == true) _lane.want(true);
+  /// [stands] guards that start as it does a wish ([RunWish.stands]).
+  Future<void> restartCore([bool? start, bool Function()? stands]) {
+    if (start == true) _lane.want(true, stands: stands);
     return _startup.after(() => _lane.run(() => _restartCore(start)));
   }
 
@@ -675,12 +676,22 @@ class RunController {
   }
 
   /// What a recycle of the core's process has this controller do.
-  CoreRecycle get coreRecycle => (
-    // A stop asked for by now, or while the core is replaced, stands.
-    stop: () =>
-        want(false, source: wantsOn ? WishSource.coreChange : WishSource.user),
-    restartCore: (start) => restartCore(start && wantsOn),
-  );
+  CoreRecycle get coreRecycle {
+    // A start by the network rules' leave needs it again.
+    bool Function()? stands;
+    return (
+      // A stop asked for by now, or while the core is replaced, stands.
+      stop: () {
+        final wish = _lane.wish;
+        stands = wish?.stands ?? wish?.failedStands;
+        return want(
+          false,
+          source: wantsOn ? WishSource.coreChange : WishSource.user,
+        );
+      },
+      restartCore: (start) => restartCore(start && wantsOn, stands),
+    );
+  }
 
   /// Brings back a core that is gone (the app back in front): what runs
   /// comes back with it only when it shows as running.
