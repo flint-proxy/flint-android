@@ -61,4 +61,11 @@ void main() {
       expect(shown(), isFalse);
     });
   });
+
+  test('a load that outlives the providers ends quietly', () async {
+    final container = ProviderContainer();
+    final loading = container.read(loadingProvider(tag).notifier);
+    container.dispose();
+    await expectLater(loading.stop(), completes);
+  });
 }

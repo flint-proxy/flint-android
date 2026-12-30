@@ -275,7 +275,8 @@ class Loading extends _$Loading with AutoDisposeNotifierMixin {
       _stopped = true;
       return;
     }
-    value = false;
+    // What was loading may end after the providers are gone.
+    if (ref.mounted) value = false;
   }
 }
 
