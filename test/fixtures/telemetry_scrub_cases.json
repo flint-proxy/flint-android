@@ -337,7 +337,7 @@
   },
   {
     "input": "[TCP] 10.0.0.2:5555 --> nas:443 match DomainSuffix(пример.рф) using 🇳🇱 Amsterdam (Home Office) | Residential Fiber | WireGuard over TCP | Backup for office laptops and phones | Primary EU relay 01",
-    "expected": "[TCP] <ip>:5555 --> <host>:443 match DomainSuffix(пример.рф) using <name>"
+    "expected": "[TCP] <ip>:5555 --> <host>:443 match DomainSuffix(<rule>) using <name>"
   },
   {
     "input": "[ICMP] icmp 10.0.0.2 --> 198.51.100.1 using fake ping echo",
@@ -346,5 +346,37 @@
   {
     "input": "java.lang.IllegalStateException: lookup table[index] is empty",
     "expected": "java.lang.IllegalStateException: lookup table[index] is empty"
+  },
+  {
+    "input": "[TCP] dial Home NL (match DomainSuffix/office.example) 10.0.0.2:5555 --> mail.office.example:443 error: timeout",
+    "expected": "[TCP] dial <name> (match DomainSuffix/<rule>) <ip>:5555 --> <host>:443 error: timeout"
+  },
+  {
+    "input": "[TCP] dial Home NL (match RuleSet/streaming) 10.0.0.2:5555 --> nas:443 error: timeout",
+    "expected": "[TCP] dial <name> (match RuleSet/streaming) <ip>:5555 --> <host>:443 error: timeout"
+  },
+  {
+    "input": "[TCP] dial Home NL (match Domain/nas) 10.0.0.2:5555 --> nas:443 error: timeout",
+    "expected": "[TCP] dial <name> (match Domain/<rule>) <ip>:5555 --> <host>:443 error: timeout"
+  },
+  {
+    "input": "[TCP] dial Home NL (match AND/((DOMAIN,пример.рф),(NETWORK,TCP))) 10.0.0.2:5555(org.example.app, uid=10234) --> nas:443 error: timeout",
+    "expected": "[TCP] dial <name> (match AND/<rule>) <ip>:5555(<host>, uid=10234) --> <host>:443 error: timeout"
+  },
+  {
+    "input": "[TCP] 10.0.0.2:5555 --> nas:443 match RuleSet(Office VPN) using Private Group[Home Server]",
+    "expected": "[TCP] <ip>:5555 --> <host>:443 match RuleSet(Office VPN) using <name>"
+  },
+  {
+    "input": "[TCP] 10.0.0.2:5555 --> nas:443 match DomainKeyword(office) using Work[Home NL]",
+    "expected": "[TCP] <ip>:5555 --> <host>:443 match DomainKeyword(<rule>) using <name>"
+  },
+  {
+    "input": "[TCP] dial Home NL (match Domain/nas) 127.0.0.1:1234(Chrome Helper (Renderer), uid=501) --> nas:443 error: EOF",
+    "expected": "[TCP] dial <name> (match Domain/<rule>) 127.0.0.1:1234(Chrome Helper (Renderer), uid=501) --> <host>:443 error: EOF"
+  },
+  {
+    "input": "It should match sum(a, b) using a regex but fails on spaces.",
+    "expected": "It should match sum(a, b) using a regex but fails on spaces."
   }
 ]

@@ -2,6 +2,12 @@
 
 Stable releases of Flint (`io.github.oviron.flint`). Canary builds (`canary-<N>`) are not listed here: each carries its source commit in its own release notes.
 
+## [Unreleased]
+
+### Fixed
+
+- **Cleaner reports:** the domain of a routing rule in the core's connection lines is now taken out of crash reports and problem reports, like the other names in those lines.
+
 ## v1.1.1 - 2026-12-30
 
 ### Fixed

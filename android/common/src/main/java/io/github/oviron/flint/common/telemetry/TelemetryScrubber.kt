@@ -46,6 +46,10 @@ object TelemetryScrubber {
     // Words that follow `lookup` in errors and are not hosts.
     private const val NOT_HOSTS = "failed|error|timeout|timed|is|was|of|for|on|in|to|the|a|an|localhost"
 
+    // The core's rule types whose payload names a site, a user or a listener.
+    private const val NAMING_RULES =
+        "Domain|DomainSuffix|DomainKeyword|DomainRegex|DomainWildcard|InUser|InName|RematchName|SubRules|AND|OR|NOT"
+
     private const val SECRET_KEYS =
         "password|passwd|pass|pwd|secret|token|auth|authorization|key|private-key|public-key|" +
             "psk|uuid|short-id|sid|obfs-password"
@@ -127,6 +131,17 @@ object TelemetryScrubber {
             "<host>",
         ),
         rule(Regex("(?<=resolve host \")(?![<\\[])[^\"\\r\\n]{1,253}(?=\")"), "<host>"),
+        // What a rule names, in `(match DomainSuffix/office.example) <source> -->`
+        // and `match DomainSuffix(office.example) using`: a domain in any
+        // script, with dots or without, and rules within a rule.
+        rule(
+            Regex(
+                "(?<=\\(match (?:$NAMING_RULES)/)[^\\r\\n]+?" +
+                    "(?=\\) [^ \\t\\r\\n(]+(?:\\([^\\r\\n]{0,256}?\\))? --> )",
+            ),
+            "<rule>",
+        ),
+        rule(Regex("(?<= match (?:$NAMING_RULES)\\()[^\\r\\n]+?(?=\\) using )"), "<rule>"),
         // Names of proxies and groups in the core's lines: `dial <proxy> (match …)`,
         // `] dial <proxy> <source>[(app, uid=…)] --> …`, and the chain after
         // `match <rule> using`, `doesn't match any rule using` and `--> <dst>:<port> using`.
@@ -138,13 +153,14 @@ object TelemetryScrubber {
         rule(
             Regex(
                 "(?<=\\] dial )(?!<name>)[^\\r\\n]+?" +
-                    "(?= [^ \\t\\r\\n(]+(?:\\([^)\\r\\n]{0,256}\\))? --> )",
+                    "(?= [^ \\t\\r\\n(]+(?:\\([^\\r\\n]{0,256}?\\))? --> )",
             ),
             "<name>",
         ),
         rule(
             Regex(
-                "(?<=(?: match $TOKEN| doesn't match any rule|--> $TOKEN:[0-9]{1,5}) using )[^\\r\\n]+",
+                "(?<=(?: match $TOKEN| match (?:RuleSet|Process[A-Za-z]{4,20})\\([^\\r\\n]{0,512}\\)" +
+                    "| doesn't match any rule|--> $TOKEN:[0-9]{1,5}) using )[^\\r\\n]+",
             ),
             "<name>",
         ),
