@@ -2544,5 +2544,8 @@
   "setEngineStay": "Stay on {engine}",
   "setEngineSkipped": "Skipped as not supported: {names}",
   "setEngineVersions": "Versions of {engine}",
-  "setEngineNotInstalled": "Not downloaded"
+  "setEngineNotInstalled": "Not downloaded",
+  "setEngineNoTunnel": "The VPN did not come up with this profile.",
+  "setEngineNotRestored": "The core you had did not come back either: the VPN is off. Turn it on from Home.",
+  "setEngineRestored": "The core you had is running again."
 }

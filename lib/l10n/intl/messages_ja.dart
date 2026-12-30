@@ -2209,7 +2209,14 @@ class MessageLookup extends MessageLookupByLibrary {
     "setEngineNoChange": MessageLookupByLibrary.simpleMessage(
       "以前のコアが動作し続けています。",
     ),
+    "setEngineNoTunnel": MessageLookupByLibrary.simpleMessage(
+      "このプロファイルでは VPN が起動しませんでした。",
+    ),
     "setEngineNotInstalled": MessageLookupByLibrary.simpleMessage("未ダウンロード"),
+    "setEngineNotRestored": MessageLookupByLibrary.simpleMessage(
+      "以前のコアも起動せず、VPN はオフです。ホームからオンにしてください。",
+    ),
+    "setEngineRestored": MessageLookupByLibrary.simpleMessage("以前のコアに戻しました。"),
     "setEngineRunsInstead": m185,
     "setEngineSkipped": m186,
     "setEngineStay": m187,

@@ -115,19 +115,26 @@ class InstalledLibrary {
   final String version;
   final String dir;
   final int sizeBytes;
+  final int? bridgeAbi; // null for a core installed before it was recorded
 
   const InstalledLibrary({
     required this.label,
     required this.version,
     required this.dir,
     required this.sizeBytes,
+    this.bridgeAbi,
   });
+
+  /// Whether this app can load it: an app update may speak another bridge.
+  bool fits(int? expectedAbi) =>
+      bridgeAbi == null || expectedAbi == null || bridgeAbi == expectedAbi;
 
   factory InstalledLibrary.fromMap(Map<String, dynamic> m) => InstalledLibrary(
     label: m['label'] as String,
     version: m['version'] as String,
     dir: m['dir'] as String,
     sizeBytes: (m['sizeBytes'] as num?)?.toInt() ?? 0,
+    bridgeAbi: (m['bridgeAbi'] as num?)?.toInt(),
   );
 }
 
@@ -221,13 +228,38 @@ String libVersionFromDir(String dir) {
   return sep > 0 ? 'v${name.substring(sep + 2)}' : name;
 }
 
-/// The engine picked did not load, so the one before runs on.
-class EngineDidNotStart implements Exception {
+/// The core to run: an engine, and the folder of the version downloaded for it,
+/// null for the copy in the APK.
+class CorePick {
   final String label;
-  final String reason;
+  final String? dir;
 
-  const EngineDidNotStart(this.label, this.reason);
+  const CorePick(this.label, [this.dir]);
 
   @override
-  String toString() => '${engineName(label)}: $reason';
+  bool operator ==(Object other) =>
+      other is CorePick && other.label == label && other.dir == dir;
+
+  @override
+  int get hashCode => Object.hash(label, dir);
+
+  @override
+  String toString() => dir == null
+      ? engineName(label)
+      : '${engineName(label)} '
+            '${libVersionFromDir(dir!)}';
+}
+
+/// A core that was picked did not run, or the tunnel did not come up with it.
+class CoreDidNotStart implements Exception {
+  final CorePick pick;
+  final String reason;
+
+  /// The core before is back, with the tunnel if that ran.
+  final bool restored;
+
+  const CoreDidNotStart(this.pick, this.reason, {required this.restored});
+
+  @override
+  String toString() => '$pick: $reason';
 }

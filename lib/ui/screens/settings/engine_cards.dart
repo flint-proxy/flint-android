@@ -11,22 +11,35 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// The choice of engine: one card for each, with what sets it apart.
-class EngineCards extends ConsumerWidget {
+class EngineCards extends ConsumerStatefulWidget {
   const EngineCards({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<EngineCards> createState() => _EngineCardsState();
+}
+
+class _EngineCardsState extends ConsumerState<EngineCards> {
+  @override
+  void initState() {
+    super.initState();
     // Read again whenever the page opens: the servers left out change with
     // the profile, not with the connection.
-    return const Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      spacing: IskraSpace.s3,
-      children: [
-        _EngineCard(label: kLibMihomo),
-        _EngineCard(label: kLibConcord),
-      ],
+    unawaited(
+      Future(() {
+        if (mounted) ref.invalidate(runningCoreProvider);
+      }),
     );
   }
+
+  @override
+  Widget build(BuildContext context) => const Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    spacing: IskraSpace.s3,
+    children: [
+      _EngineCard(label: kLibMihomo),
+      _EngineCard(label: kLibConcord),
+    ],
+  );
 }
 
 /// What the card of an engine offers.
@@ -55,9 +68,10 @@ String? engineVersion(WidgetRef ref, String label) {
   if (active != null) return libVersionFromDir(active).substring(1);
   final bundled = ref.watch(libraryBundledVersionsProvider).value?[label];
   if (bundled != null && bundled.isNotEmpty) return bundled;
+  final abi = ref.watch(libraryExpectedAbiProvider).value?[label];
   final installed =
       (ref.watch(installedLibrariesProvider).value ?? const [])
-          .where((e) => e.label == label)
+          .where((e) => e.label == label && e.fits(abi))
           .map((e) => e.version)
           .toList()
         ..sort(compareLibraryVersions);
@@ -299,6 +313,31 @@ class _Progress extends ConsumerWidget {
   }
 }
 
+/// What went wrong with a change of core, and what runs now.
+({String title, String now, String reason}) coreChangeFailure(
+  AppLocalizations l,
+  EngineSwitchState change,
+) {
+  final name = engineName(change.label);
+  return switch (change.error) {
+    CoreDidNotStart(:final reason, :final restored) => (
+      title: l.setEngineDidNotStart(name),
+      now: restored ? l.setEngineRestored : l.setEngineNotRestored,
+      reason: reason,
+    ),
+    final error when isDownloadFailure(error) => (
+      title: l.setEngineDidNotDownload(name),
+      now: l.setEngineNoChange,
+      reason: errorText(error!),
+    ),
+    final error => (
+      title: l.setEngineDidNotInstall(name),
+      now: l.setEngineNoChange,
+      reason: error == null ? '' : errorText(error),
+    ),
+  };
+}
+
 class _Failure extends StatelessWidget {
   final EngineSwitchState change;
 
@@ -306,28 +345,18 @@ class _Failure extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final l = AppLocalizations.of(context);
     final t = context.iskra;
-    final error = change.error;
-    final name = engineName(change.label);
-    final (title, reason) = switch (error) {
-      EngineDidNotStart(:final reason) => (
-        l.setEngineDidNotStart(name),
-        reason,
-      ),
-      _ when isDownloadFailure(error) => (
-        l.setEngineDidNotDownload(name),
-        errorText(error!),
-      ),
-      _ => (l.setEngineDidNotInstall(name), errorText(error ?? '')),
-    };
+    final (:title, :now, :reason) = coreChangeFailure(
+      AppLocalizations.of(context),
+      change,
+    );
     return Semantics(
       liveRegion: true,
       child: Text.rich(
         TextSpan(
           children: [
             TextSpan(
-              text: '$title. ${l.setEngineNoChange}',
+              text: '$title. $now',
               style: IskraType.bodyS.copyWith(color: t.danger),
             ),
             if (reason.isNotEmpty)

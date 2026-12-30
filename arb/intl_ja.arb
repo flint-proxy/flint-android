@@ -2479,5 +2479,8 @@
   "setEngineStay": "{engine} のまま使う",
   "setEngineSkipped": "非対応のため除外: {names}",
   "setEngineVersions": "{engine} のバージョン",
-  "setEngineNotInstalled": "未ダウンロード"
+  "setEngineNotInstalled": "未ダウンロード",
+  "setEngineNoTunnel": "このプロファイルでは VPN が起動しませんでした。",
+  "setEngineNotRestored": "以前のコアも起動せず、VPN はオフです。ホームからオンにしてください。",
+  "setEngineRestored": "以前のコアに戻しました。"
 }

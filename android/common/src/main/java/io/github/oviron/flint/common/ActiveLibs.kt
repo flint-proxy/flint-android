@@ -41,8 +41,11 @@ object ActiveLibs {
 
     // The selected dir while it is one Flint installed and its files are there,
     // for the UI; the loader checks their hashes too ([rejection]).
-    fun dirFor(context: Context, label: String, requiredSo: List<String>): String? =
-        of(context).dirFor(label, requiredSo)
+    fun dirFor(context: Context, label: String, requiredSo: List<String>, bridgeAbi: Int): String? =
+        of(context).dirFor(label, requiredSo, bridgeAbi)
+
+    // The bridge an installed core was made for; null when it was not recorded.
+    fun bridgeAbi(context: Context, dir: File): Int? = of(context).bridgeAbi(dir)
 
     // Whether [dir] may be loaded: the folder to load from, or why not.
     fun check(context: Context, dir: String, requiredSo: List<String>, bridgeAbi: Int): ActiveLibsFile.Check =
@@ -143,9 +146,14 @@ class ActiveLibsFile(private val filesDir: File) {
 
     fun pointerFor(label: String): String? = read().string(label)?.takeIf { it.isNotEmpty() }
 
-    fun dirFor(label: String, requiredSo: List<String>): String? {
+    fun bridgeAbi(dir: File): Int? =
+        installedFolder(dir.path)?.let { recorded(it) }?.get(BRIDGE_ABI)?.toIntOrNull()
+
+    fun dirFor(label: String, requiredSo: List<String>, bridgeAbi: Int? = null): String? {
         val dir = pointerFor(label) ?: return null
         val folder = installedFolder(dir) ?: return null
+        val installedAbi = bridgeAbi(folder)
+        if (bridgeAbi != null && installedAbi != null && installedAbi != bridgeAbi) return null
         return dir.takeIf { recorded(folder) != null && requiredSo.all { File(folder, it).isFile } }
     }
 
@@ -157,7 +165,7 @@ class ActiveLibsFile(private val filesDir: File) {
         val hashes = recorded(folder) ?: return Check(null, "not checked at install; install it again")
         // An app update may speak another bridge than the core it finds installed.
         // Cores installed by older versions have no record of theirs.
-        val installedAbi = hashes[BRIDGE_ABI]?.toIntOrNull()
+        val installedAbi = bridgeAbi(folder)
         if (bridgeAbi != null && installedAbi != null && installedAbi != bridgeAbi) {
             return Check(null, "made for another version of Flint")
         }
@@ -230,10 +238,11 @@ class ActiveLibsFile(private val filesDir: File) {
         json.remove(failedKey(label))
     }
 
-    // :remote could not load [dir]: drop the pointer only if it still names [dir]
-    // (another process may have switched to a newer core meanwhile), and record why.
+    // :remote could not load [dir] ("" for the APK's copy): drop the pointer and
+    // record why, unless another core was picked meanwhile, which it says nothing of.
     fun markFailed(label: String, dir: String, reason: String) = update { json ->
-        if (json.string(label) == dir) json.remove(label)
+        if (json.string(label).orEmpty() != dir) return@update
+        json.remove(label)
         json.add(
             failedKey(label),
             JsonObject().apply {

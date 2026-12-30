@@ -184,16 +184,19 @@ class AppController {
     // A start or stop asked for meanwhile waits for this one.
     await _run.syncRunState();
     commonPrint.log('init status');
+    // The app died while it replaced the core under a running tunnel.
+    final resumes = await preferences.takeTunnelToResume();
     final running = _ref.read(isStartProvider);
     final decisions = _ref.read(engineDecisionsProvider);
     final rules = _ref.read(networkRulesSettingsProvider).enabled;
-    if (rules && !running && _ref.read(appSettingProvider).autoRun) {
+    final starts = resumes || _ref.read(appSettingProvider).autoRun;
+    if (rules && !running && starts) {
       // The auto-start decides on the rules' current status, which the
       // bridge reads as the app opens; not on none.
       await decisions.whenKnown();
     }
     await _run.launchRun(
-      on: running || _ref.read(appSettingProvider).autoRun,
+      on: running || starts,
       // While the network rules are on, the current decision owns on and
       // off: the auto-start does not bring the VPN up where it keeps it off.
       stands: running

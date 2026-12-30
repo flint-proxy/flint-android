@@ -1,8 +1,8 @@
 import 'package:flint/common/common.dart';
 import 'package:flint/l10n/l10n.dart';
+import 'package:flint/library/engine_switch.dart';
 import 'package:flint/library/model.dart';
 import 'package:flint/library/providers.dart';
-import 'package:flint/providers/providers.dart';
 import 'package:flint/ui/iskra/iskra.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -115,16 +115,28 @@ class _CoreVersionViewState extends ConsumerState<CoreVersionView> {
     );
   }
 
-  /// [confirm] is off for the ⋮ "Reset", which has asked already.
-  Future<void> _resetToBundled(String label, {bool confirm = true}) =>
-      _guard('reset', () async {
-        if (confirm && !await _confirmSwitch()) return;
-        if (!mounted) return;
-        await _controller.resetToBundled(
-          label,
-          wasRunning: ref.read(isStartProvider),
-        );
-      });
+  /// Runs [pick]; [confirm] is off for the ⋮ "Reset", which has asked already.
+  Future<void> _change(CorePick pick, {bool confirm = true}) async {
+    if (_busy.isNotEmpty || (ref.read(engineSwitchProvider)?.busy ?? false)) {
+      return;
+    }
+    if (confirm && !await _confirmSwitch()) return;
+    if (!mounted) return;
+    await ref.read(engineSwitchProvider.notifier).pick(pick);
+    if (!mounted) return;
+    final failed = ref.read(engineSwitchProvider);
+    if (failed == null || failed.busy) return;
+    final (:title, :now, :reason) = coreChangeFailure(
+      AppLocalizations.of(context),
+      failed,
+    );
+    showIskraToast(
+      context,
+      [title, now, if (reason.isNotEmpty) reason].join('\n'),
+      icon: IskraIcons.error,
+      tone: IskraTone.danger,
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -149,14 +161,15 @@ class _CoreVersionViewState extends ConsumerState<CoreVersionView> {
     final releases = ref.watch(libraryReleasesProvider(label));
     final problem = running == null ? null : runningCoreProblem(running);
     final installedVersions = installed.map((e) => e.version).toSet();
-    final busy = _busy.isNotEmpty;
+    final switching = ref.watch(engineSwitchProvider)?.busy ?? false;
+    final busy = _busy.isNotEmpty || switching;
     final carried = bundled != null && bundled.isNotEmpty;
     final bundledLabel = carried ? 'v$bundled' : l.setEngineNotInstalled;
     return SettingsPage(
       title: l.setEngineVersions(engineName(label)),
       onReset: active == null || !carried
           ? null
-          : () => _resetToBundled(label, confirm: false),
+          : () => _change(CorePick(label), confirm: false),
       resetText: l.setCoreRestoreBundledDesc,
       actions: [
         IskraIconButton(
@@ -196,7 +209,9 @@ class _CoreVersionViewState extends ConsumerState<CoreVersionView> {
                       icon: IskraIcons.close,
                       tooltip: l.actionClose,
                       variant: IskraIconButtonVariant.muted,
-                      onPressed: () => _controller.dismissLoadFailure(label),
+                      onPressed: () => _controller.dismissLoadFailure(
+                        running!.loadFailure!.label,
+                      ),
                     ),
                 ],
               ),
@@ -242,7 +257,9 @@ class _CoreVersionViewState extends ConsumerState<CoreVersionView> {
               IskraRow(
                 icon: IskraIcons.download,
                 title: 'v${lib.version}',
-                subtitle: lib.sizeBytes.traffic.show,
+                subtitle: lib.fits(expected[label])
+                    ? lib.sizeBytes.traffic.show
+                    : l.libIncompatibleOld,
                 selected: active == lib.dir,
                 trailing: active == lib.dir
                     ? IskraTrailing.widget(
@@ -255,7 +272,7 @@ class _CoreVersionViewState extends ConsumerState<CoreVersionView> {
                               value: true,
                               label: l.libUse,
                               icon: IskraIcons.check,
-                              enabled: !busy,
+                              enabled: !busy && lib.fits(expected[label]),
                             ),
                             IskraMenuItem(
                               value: false,
@@ -266,15 +283,7 @@ class _CoreVersionViewState extends ConsumerState<CoreVersionView> {
                             ),
                           ],
                           onSelected: (use) => use
-                              ? _guard('use-${lib.version}', () async {
-                                  if (!await _confirmSwitch() || !mounted) {
-                                    return;
-                                  }
-                                  await _controller.switchTo(
-                                    lib,
-                                    wasRunning: ref.read(isStartProvider),
-                                  );
-                                })
+                              ? _change(CorePick(lib.label, lib.dir))
                               : _guard(
                                   'del-${lib.version}',
                                   () => _controller.delete(lib),
@@ -334,7 +343,7 @@ class _CoreVersionViewState extends ConsumerState<CoreVersionView> {
                     ? l.setCoreAlreadyBundled
                     : l.setCoreRestoreBundledDesc,
                 enabled: active != null && !busy,
-                onTap: () => _resetToBundled(label),
+                onTap: () => _change(CorePick(label)),
               ),
             ],
           ),
@@ -385,7 +394,9 @@ class _CoreVersionViewState extends ConsumerState<CoreVersionView> {
                 icon: IskraIcons.download,
                 tooltip: l.setCoreDownload,
                 variant: IskraIconButtonVariant.muted,
-                onPressed: _busy.isNotEmpty
+                onPressed:
+                    _busy.isNotEmpty ||
+                        (ref.watch(engineSwitchProvider)?.busy ?? false)
                     ? null
                     : () => _guard(
                         'dl-${rel.version}',

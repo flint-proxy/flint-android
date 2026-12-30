@@ -19,7 +19,7 @@ final _release = LibraryRelease.concord(
 );
 
 class _Library extends LibraryController {
-  final started = <String>[];
+  final started = <CorePick>[];
   final download = Completer<void>();
   void Function(int, int)? progress;
   CancelToken? cancel;
@@ -42,8 +42,8 @@ class _Library extends LibraryController {
   }
 
   @override
-  Future<void> switchEngine(String label, {required bool wasRunning}) async {
-    started.add(label);
+  Future<void> change(CorePick next, {required bool wasRunning}) async {
+    started.add(next);
     if (startError case final error?) throw error;
   }
 }
@@ -53,7 +53,6 @@ void main() {
   final messenger =
       TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
   const channel = MethodChannel('$packageName/library');
-  late List<String> active;
   late _Library library;
   late ProviderContainer container;
   var bundled = <String, String>{};
@@ -61,7 +60,6 @@ void main() {
   var installed = <String>[];
 
   setUp(() {
-    active = [];
     bundled = {kLibMihomo: '1.19.36-flint.1'};
     picked = {};
     installed = [];
@@ -79,10 +77,11 @@ void main() {
                 'version': version,
                 'dir': '/libs/concord-v$version',
                 'sizeBytes': 1,
+                'bridgeAbi': version.startsWith('9') ? 2 : 1,
               },
           ];
-        case 'setActive':
-          active.add((call.arguments as Map)['dir'] as String);
+        case 'expectedBridgeAbi':
+          return {kLibMihomo: 4, kLibConcord: 1};
       }
       return null;
     });
@@ -117,8 +116,9 @@ void main() {
     installed = ['0.1.1-flint.1', '0.1.1-flint.2'];
     library.download.complete();
     await done;
-    expect(active, ['/libs/concord-v0.1.1-flint.2']);
-    expect(library.started, [kLibConcord]);
+    expect(library.started, [
+      const CorePick(kLibConcord, '/libs/concord-v0.1.1-flint.2'),
+    ]);
     expect(state(), isNull);
   });
 
@@ -129,7 +129,6 @@ void main() {
     await done;
     expect(library.cancel!.isCancelled, isTrue);
     expect(library.started, isEmpty);
-    expect(active, isEmpty);
     expect(state(), isNull);
   });
 
@@ -149,16 +148,23 @@ void main() {
 
   test('an engine that does not start is a failure of that engine', () async {
     installed = ['0.1.1-flint.1'];
-    library.startError = const EngineDidNotStart(kLibConcord, 'bad ABI');
+    library.startError = const CoreDidNotStart(
+      CorePick(kLibConcord),
+      'bad ABI',
+      restored: true,
+    );
     await engine().use(kLibConcord);
     expect(state()!.label, kLibConcord);
-    expect(state()!.error, isA<EngineDidNotStart>());
+    expect(state()!.error, isA<CoreDidNotStart>());
   });
 
   test('an installed engine without a pick runs its newest version', () async {
-    installed = ['0.1.1-flint.1', '0.1.1-flint.3', '0.1.1-flint.2'];
+    // 9 was made for another version of the app.
+    installed = ['0.1.1-flint.1', '0.1.1-flint.3', '9.0.0-flint.1'];
     await engine().use(kLibConcord);
-    expect(active, ['/libs/concord-v0.1.1-flint.3']);
+    expect(library.started, [
+      const CorePick(kLibConcord, '/libs/concord-v0.1.1-flint.3'),
+    ]);
   });
 
   test('a pick made before is kept, and so is a bundled engine', () async {
@@ -166,8 +172,10 @@ void main() {
     picked = {kLibConcord: '/libs/concord-v0.1.1-flint.1'};
     await engine().use(kLibConcord);
     await engine().use(kLibMihomo);
-    expect(active, isEmpty);
-    expect(library.started, [kLibConcord, kLibMihomo]);
+    expect(library.started, [
+      const CorePick(kLibConcord, '/libs/concord-v0.1.1-flint.1'),
+      const CorePick(kLibMihomo),
+    ]);
   });
 
   test('one change at a time', () async {

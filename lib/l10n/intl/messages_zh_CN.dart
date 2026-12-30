@@ -1974,7 +1974,14 @@ class MessageLookup extends MessageLookupByLibrary {
     "setEngineMihomoReady": MessageLookupByLibrary.simpleMessage("无需下载，立即可用"),
     "setEngineNew": MessageLookupByLibrary.simpleMessage("新"),
     "setEngineNoChange": MessageLookupByLibrary.simpleMessage("原有核心继续运行。"),
+    "setEngineNoTunnel": MessageLookupByLibrary.simpleMessage(
+      "使用此配置时 VPN 未能启动。",
+    ),
     "setEngineNotInstalled": MessageLookupByLibrary.simpleMessage("未下载"),
+    "setEngineNotRestored": MessageLookupByLibrary.simpleMessage(
+      "原有核心也未能恢复，VPN 已关闭。请在主页重新开启。",
+    ),
+    "setEngineRestored": MessageLookupByLibrary.simpleMessage("已恢复原有核心。"),
     "setEngineRunsInstead": m185,
     "setEngineSkipped": m186,
     "setEngineStay": m187,

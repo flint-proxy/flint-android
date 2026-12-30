@@ -2636,7 +2636,16 @@ class MessageLookup extends MessageLookupByLibrary {
     "setEngineNoChange": MessageLookupByLibrary.simpleMessage(
       "Работает прежнее ядро.",
     ),
+    "setEngineNoTunnel": MessageLookupByLibrary.simpleMessage(
+      "С этим профилем VPN не поднялся.",
+    ),
     "setEngineNotInstalled": MessageLookupByLibrary.simpleMessage("Не скачан"),
+    "setEngineNotRestored": MessageLookupByLibrary.simpleMessage(
+      "Прежнее ядро тоже не поднялось, VPN выключен. Включите его на главной.",
+    ),
+    "setEngineRestored": MessageLookupByLibrary.simpleMessage(
+      "Снова работает прежнее ядро.",
+    ),
     "setEngineRunsInstead": m185,
     "setEngineSkipped": m186,
     "setEngineStay": m187,

@@ -2479,5 +2479,8 @@
   "setEngineStay": "Остаться на {engine}",
   "setEngineSkipped": "Пропущены, не поддерживаются: {names}",
   "setEngineVersions": "Версии {engine}",
-  "setEngineNotInstalled": "Не скачан"
+  "setEngineNotInstalled": "Не скачан",
+  "setEngineNoTunnel": "С этим профилем VPN не поднялся.",
+  "setEngineNotRestored": "Прежнее ядро тоже не поднялось, VPN выключен. Включите его на главной.",
+  "setEngineRestored": "Снова работает прежнее ядро."
 }

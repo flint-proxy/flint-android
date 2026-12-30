@@ -2572,8 +2572,17 @@ class MessageLookup extends MessageLookupByLibrary {
     "setEngineNoChange": MessageLookupByLibrary.simpleMessage(
       "The core you had keeps running.",
     ),
+    "setEngineNoTunnel": MessageLookupByLibrary.simpleMessage(
+      "The VPN did not come up with this profile.",
+    ),
     "setEngineNotInstalled": MessageLookupByLibrary.simpleMessage(
       "Not downloaded",
+    ),
+    "setEngineNotRestored": MessageLookupByLibrary.simpleMessage(
+      "The core you had did not come back either: the VPN is off. Turn it on from Home.",
+    ),
+    "setEngineRestored": MessageLookupByLibrary.simpleMessage(
+      "The core you had is running again.",
     ),
     "setEngineRunsInstead": m185,
     "setEngineSkipped": m186,

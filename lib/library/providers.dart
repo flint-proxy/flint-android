@@ -5,6 +5,7 @@ import 'package:flint/library/library_plugin.dart';
 import 'package:flint/library/model.dart';
 import 'package:flint/library/releases_client.dart';
 import 'package:flint/library/swap.dart';
+import 'package:flint/providers/core_failure.dart';
 import 'package:flint/providers/providers.dart';
 import 'package:dio/dio.dart' show CancelToken;
 import 'package:flutter/foundation.dart' show visibleForTesting;
@@ -132,40 +133,83 @@ class LibraryController extends Notifier<void> {
     ref.invalidate(installedLibrariesProvider);
   }
 
-  // Throws when the new :remote does not run the selected core, so the
-  // picker reports it instead of showing the selection as done.
-  Future<void> switchTo(
-    InstalledLibrary lib, {
-    required bool wasRunning,
-  }) async {
-    await applyLibrarySelection(
-      label: lib.label,
-      dir: lib.dir,
-      wasRunning: wasRunning,
-      recycle: ref.read(runControllerProvider).coreRecycle,
-    );
-    await gcInstalledLibraries(lib.label);
-    ref.invalidate(installedLibrariesProvider);
-    ref.invalidate(activeLibraryDirsProvider);
-    ref.invalidate(runningCoreProvider);
-    final running = await ref.read(runningCoreProvider.future);
-    if (running?.source != RunningCoreSource.selected) {
-      final failure = running?.loadFailure;
-      throw failure != null
-          ? '${appLocalizations.libLoadFailed(failure.version)}: ${failure.reason}'
-          : appLocalizations.libNotAttached(libVersionFromDir(lib.dir));
+  /// Runs [next] from now on, in a fresh core process. When it does not run, or
+  /// the tunnel does not come up with it, the core before is brought back and
+  /// [CoreDidNotStart] says why.
+  Future<void> change(CorePick next, {required bool wasRunning}) async {
+    final before = await picked();
+    try {
+      await _pick(next);
+      await recycle(wasRunning: wasRunning);
+      final reason = await failureOf(next, wasRunning: wasRunning);
+      if (reason == null) return;
+      commonPrint.log('$next did not start: $reason');
+      await _pick(before);
+      // Its stand-in may be the core before, with the tunnel up.
+      if (await failureOf(before, wasRunning: wasRunning) != null) {
+        await recycle(wasRunning: wasRunning);
+      }
+      throw CoreDidNotStart(
+        next,
+        reason,
+        restored: await failureOf(before, wasRunning: wasRunning) == null,
+      );
+    } finally {
+      ref.invalidate(selectedEngineProvider);
+      ref.invalidate(activeLibraryDirsProvider);
+      ref.invalidate(installedLibrariesProvider);
+      ref.invalidate(runningCoreProvider);
     }
   }
 
-  Future<void> resetToBundled(String label, {required bool wasRunning}) async {
-    await applyLibrarySelection(
-      label: label,
-      dir: null,
-      wasRunning: wasRunning,
-      recycle: ref.read(runControllerProvider).coreRecycle,
-    );
-    ref.invalidate(activeLibraryDirsProvider);
+  @visibleForTesting
+  Future<CorePick> picked() async {
+    final label = await LibraryPlugin.instance.selectedEngine();
+    return CorePick(label, (await LibraryPlugin.instance.activeDirs())[label]);
+  }
+
+  // Written with the failures of an earlier pick forgotten.
+  Future<void> _pick(CorePick pick) async {
+    final plugin = LibraryPlugin.instance;
+    if (pick.dir case final dir?) {
+      await plugin.setActive(pick.label, dir);
+    } else {
+      await plugin.clearActive(pick.label);
+    }
+    await plugin.setSelectedEngine(pick.label);
+  }
+
+  @visibleForTesting
+  Future<void> recycle({required bool wasRunning}) => recycleRemote(
+    wasRunning: wasRunning,
+    recycle: ref.read(runControllerProvider).coreRecycle,
+  );
+
+  /// Why [pick] is not what runs now; null when it is, and the tunnel with it
+  /// if it ran and is still wanted.
+  @visibleForTesting
+  Future<String?> failureOf(CorePick pick, {required bool wasRunning}) async {
+    if (ref.read(coreStatusProvider) != CoreStatus.connected) {
+      return ref.read(coreFailureProvider) ??
+          appLocalizations.coreServiceDisconnected;
+    }
     ref.invalidate(runningCoreProvider);
+    final running = await ref.read(runningCoreProvider.future);
+    if (running == null) return appLocalizations.libRunningUnknown;
+    final source = pick.dir == null
+        ? RunningCoreSource.bundled
+        : RunningCoreSource.selected;
+    if (running.label != pick.label || running.source != source) {
+      return running.loadFailure?.reason ??
+          appLocalizations.libNotAttached('$pick');
+    }
+    if (wasRunning &&
+        !ref.read(isStartProvider) &&
+        ref.read(runControllerProvider).wantsOn) {
+      return ref.read(coreFailureProvider) ??
+          appLocalizations.setEngineNoTunnel;
+    }
+    return null;
   }
 
   /// Makes the engine that runs in place of the picked one the picked one.
@@ -192,34 +236,5 @@ class LibraryController extends Notifier<void> {
     }
     await LibraryPlugin.instance.deleteInstalled(lib.dir);
     ref.invalidate(installedLibrariesProvider);
-  }
-
-  /// Runs [label] from now on: the picked download, or the APK's own copy.
-  /// When it does not load, the engine picked before stays picked, which
-  /// :remote runs already, and the reason is thrown.
-  Future<void> switchEngine(String label, {required bool wasRunning}) async {
-    final plugin = LibraryPlugin.instance;
-    final before = await plugin.selectedEngine();
-    await plugin.clearLoadFailure(label);
-    await plugin.setSelectedEngine(label);
-    try {
-      await recycleRemote(
-        wasRunning: wasRunning,
-        recycle: ref.read(runControllerProvider).coreRecycle,
-      );
-      ref.invalidate(runningCoreProvider);
-      final running = await ref.read(runningCoreProvider.future);
-      if (running != null && running.label != label) {
-        final reason = running.loadFailure?.reason ?? '';
-        await plugin.setSelectedEngine(before);
-        await plugin.clearLoadFailure(label);
-        ref.invalidate(runningCoreProvider);
-        throw EngineDidNotStart(label, reason);
-      }
-    } finally {
-      ref.invalidate(selectedEngineProvider);
-      ref.invalidate(activeLibraryDirsProvider);
-      ref.invalidate(installedLibrariesProvider);
-    }
   }
 }

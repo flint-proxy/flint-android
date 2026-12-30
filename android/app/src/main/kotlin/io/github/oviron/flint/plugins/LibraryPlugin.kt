@@ -82,12 +82,10 @@ class LibraryPlugin : FlutterPlugin, MethodChannel.MethodCallHandler {
             LibraryMethod.LIST_INSTALLED -> result.success(listInstalled())
 
             LibraryMethod.ACTIVE_DIRS -> result.success(
-                mapOf(
-                    ActiveLibs.MIHOMO to
-                        ActiveLibs.dirFor(applicationContext, ActiveLibs.MIHOMO, ActiveLibs.MIHOMO_SO),
-                    ActiveLibs.CONCORD to
-                        ActiveLibs.dirFor(applicationContext, ActiveLibs.CONCORD, ActiveLibs.CONCORD_SO),
-                )
+                listOf(ActiveLibs.MIHOMO, ActiveLibs.CONCORD).associateWith { label ->
+                    val core = CoreRegistry.forLabel(label)
+                    ActiveLibs.dirFor(applicationContext, label, core.requiredSo, core.expectedBridgeAbi)
+                }
             )
 
             LibraryMethod.SET_ACTIVE -> written(result) {
@@ -184,7 +182,7 @@ class LibraryPlugin : FlutterPlugin, MethodChannel.MethodCallHandler {
     }
 
     // Only cores that can be loaded count as installed (ActiveLibs.installed).
-    private fun listInstalled(): List<Map<String, Any>> {
+    private fun listInstalled(): List<Map<String, Any?>> {
         return ActiveLibs.installed(applicationContext)
             .mapNotNull { d ->
                 val sep = d.name.indexOf("-v")
@@ -193,6 +191,7 @@ class LibraryPlugin : FlutterPlugin, MethodChannel.MethodCallHandler {
                     "label" to d.name.substring(0, sep),
                     "version" to d.name.substring(sep + 2),
                     "dir" to d.absolutePath,
+                    "bridgeAbi" to ActiveLibs.bridgeAbi(applicationContext, d),
                     "sizeBytes" to d.walkTopDown().filter { it.isFile }.map { it.length() }.sum(),
                 )
             }

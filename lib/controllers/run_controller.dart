@@ -653,6 +653,9 @@ class RunController {
     return initCore();
   }
 
+  /// Whether the last wish is for what runs to be on.
+  bool get wantsOn => _lane.wish?.on ?? false;
+
   /// What a recycle of the core's process has this controller do.
   CoreRecycle get coreRecycle =>
       (stop: () => want(false), restartCore: restartCore);

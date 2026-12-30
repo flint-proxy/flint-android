@@ -144,12 +144,23 @@ void main() {
     final change = _Switch(
       const EngineSwitchState(
         label: kLibConcord,
-        error: EngineDidNotStart(kLibConcord, 'dlopen failed'),
+        error: CoreDidNotStart(
+          CorePick(kLibConcord),
+          'dlopen failed',
+          restored: true,
+        ),
       ),
     );
     await pumpSettings(tester, const CoreView(), overrides: _engine(change));
     expect(
       find.textContaining("Concord didn't start", findRichText: true),
+      findsOneWidget,
+    );
+    expect(
+      find.textContaining(
+        'The core you had is running again.',
+        findRichText: true,
+      ),
       findsOneWidget,
     );
     expect(

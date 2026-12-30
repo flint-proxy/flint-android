@@ -45,11 +45,27 @@ class EngineSwitch extends Notifier<EngineSwitchState?> {
 
   /// Runs [label] from now on. With [download] that release is installed
   /// first, an update of the engine in use included.
-  Future<void> use(String label, {LibraryRelease? download}) async {
+  Future<void> use(String label, {LibraryRelease? download}) =>
+      _change(label, () async {
+        if (download != null) await _install(download);
+        return _newest(label, download?.version);
+      });
+
+  /// Runs this version of a core from now on.
+  Future<void> pick(CorePick pick) => _change(pick.label, () async => pick);
+
+  Future<void> _change(String label, Future<CorePick> Function() find) async {
     if (state?.busy ?? false) return;
     try {
-      if (download != null) await _install(download);
-      await _start(label, version: download?.version);
+      state = EngineSwitchState(label: label, step: EngineStep.switching);
+      final next = await find();
+      state = EngineSwitchState(label: label, step: EngineStep.switching);
+      // Read now: a download takes its time.
+      await ref
+          .read(libraryControllerProvider.notifier)
+          .change(next, wasRunning: ref.read(isStartProvider));
+      await gcInstalledLibraries(label);
+      ref.invalidate(installedLibrariesProvider);
       state = null;
     } catch (e) {
       final canceled = _cancel?.isCancelled ?? false;
@@ -100,32 +116,24 @@ class EngineSwitch extends Notifier<EngineSwitchState?> {
         );
   }
 
-  Future<void> _start(String label, {String? version}) async {
-    state = EngineSwitchState(label: label, step: EngineStep.switching);
-    await _pickInstalled(label, version);
-    await ref
-        .read(libraryControllerProvider.notifier)
-        .switchEngine(label, wasRunning: ref.read(isStartProvider));
-    await gcInstalledLibraries(label);
-    ref.invalidate(installedLibrariesProvider);
-  }
-
-  // An engine the APK does not carry runs from its folder: the one just
-  // downloaded, else the one picked before, else the newest there is.
-  Future<void> _pickInstalled(String label, String? version) async {
+  // The version of an engine to run: the one just downloaded, the one picked
+  // before, the copy in the APK, else the newest there is that fits this app.
+  Future<CorePick> _newest(String label, String? version) async {
     final plugin = LibraryPlugin.instance;
     if (version == null) {
-      final bundled = await plugin.bundledVersions();
-      final active = await plugin.activeDirs();
-      if (bundled.containsKey(label) || active[label] != null) return;
+      final active = (await plugin.activeDirs())[label];
+      if (active != null) return CorePick(label, active);
+      final bundled = (await plugin.bundledVersions())[label] ?? '';
+      if (bundled.isNotEmpty) return CorePick(label);
     }
+    final abi = (await plugin.expectedBridgeAbi())[label];
     final installed =
-        (await plugin.listInstalled()).where((e) => e.label == label).toList()
+        (await plugin.listInstalled())
+            .where((e) => e.label == label && e.fits(abi))
+            .where((e) => version == null || e.version == version)
+            .toList()
           ..sort((a, b) => compareLibraryVersions(b.version, a.version));
-    final pick = version == null
-        ? installed.firstOrNull
-        : installed.where((e) => e.version == version).firstOrNull;
-    if (pick != null) await plugin.setActive(label, pick.dir);
+    return CorePick(label, installed.firstOrNull?.dir);
   }
 }
 

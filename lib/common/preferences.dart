@@ -207,6 +207,24 @@ class Preferences {
         false;
   }
 
+  /// Kept while the core's process is replaced under a running tunnel: an app
+  /// that dies in between starts the tunnel again at its next launch.
+  Future<void> setTunnelToResume(bool value) async {
+    final preferences = await sharedPreferencesCompleter.future;
+    if (value) {
+      await preferences?.setBool('tunnelToResume', true);
+    } else {
+      await preferences?.remove('tunnelToResume');
+    }
+  }
+
+  Future<bool> takeTunnelToResume() async {
+    final preferences = await sharedPreferencesCompleter.future;
+    final value = preferences?.getBool('tunnelToResume') ?? false;
+    if (value) await setTunnelToResume(false);
+    return value;
+  }
+
   /// Device values the other local build of the app hands over with its data;
   /// group snapshots are keyed by profile ids that come along.
   Future<void> importTransferred(Map<String, Object?> values) async {

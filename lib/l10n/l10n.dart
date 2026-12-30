@@ -14633,6 +14633,36 @@ class AppLocalizations {
       args: [],
     );
   }
+
+  /// `The VPN did not come up with this profile.`
+  String get setEngineNoTunnel {
+    return Intl.message(
+      'The VPN did not come up with this profile.',
+      name: 'setEngineNoTunnel',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `The core you had did not come back either: the VPN is off. Turn it on from Home.`
+  String get setEngineNotRestored {
+    return Intl.message(
+      'The core you had did not come back either: the VPN is off. Turn it on from Home.',
+      name: 'setEngineNotRestored',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `The core you had is running again.`
+  String get setEngineRestored {
+    return Intl.message(
+      'The core you had is running again.',
+      name: 'setEngineRestored',
+      desc: '',
+      args: [],
+    );
+  }
 }
 
 class AppLocalizationDelegate extends LocalizationsDelegate<AppLocalizations> {

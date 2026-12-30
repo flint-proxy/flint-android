@@ -2479,5 +2479,8 @@
   "setEngineStay": "继续使用 {engine}",
   "setEngineSkipped": "因不受支持已跳过：{names}",
   "setEngineVersions": "{engine} 的版本",
-  "setEngineNotInstalled": "未下载"
+  "setEngineNotInstalled": "未下载",
+  "setEngineNoTunnel": "使用此配置时 VPN 未能启动。",
+  "setEngineNotRestored": "原有核心也未能恢复，VPN 已关闭。请在主页重新开启。",
+  "setEngineRestored": "已恢复原有核心。"
 }

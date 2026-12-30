@@ -35,6 +35,7 @@ class ActiveLibsEngineSelectionTest {
 
         file.markFailed(ActiveLibs.MIHOMO, oldDir, "stale failure")
         assertEquals(newDir, file.pointerFor(ActiveLibs.MIHOMO))
+        assertNull("a failure of a core no longer picked", file.failure(ActiveLibs.MIHOMO))
 
         file.markFailed(ActiveLibs.MIHOMO, newDir, "real failure")
         assertNull(file.pointerFor(ActiveLibs.MIHOMO))

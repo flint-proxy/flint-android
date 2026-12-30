@@ -205,7 +205,7 @@ object ActiveLibsWriter {
     const val WRITES = 40
 
     fun write(libs: ActiveLibsFile, process: String) {
-        for (i in 1..WRITES) libs.markFailed("$process-$i", "/nowhere", "$process $i")
+        for (i in 1..WRITES) libs.markFailed("$process-$i", "", "$process $i")
     }
 
     @JvmStatic
