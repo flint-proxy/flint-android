@@ -657,16 +657,19 @@ class RunController {
   /// not run, or a change of core, leaves behind is not a stop anyone asked for.
   bool get wantsOn {
     final wish = _lane.wish;
-    return wish != null &&
-        (wish.on ||
-            wish.source == WishSource.failure ||
-            wish.source == WishSource.coreChange);
+    // Brought up by the service, with nothing asked of the app yet.
+    if (wish == null) return _ref.read(isStartProvider);
+    return wish.on ||
+        wish.source == WishSource.failure ||
+        wish.source == WishSource.coreChange;
   }
 
   /// What a recycle of the core's process has this controller do.
   CoreRecycle get coreRecycle => (
-    stop: () => want(false, source: WishSource.coreChange),
-    restartCore: restartCore,
+    // A stop asked for by now, or while the core is replaced, stands.
+    stop: () =>
+        want(false, source: wantsOn ? WishSource.coreChange : WishSource.user),
+    restartCore: (start) => restartCore(start && wantsOn),
   );
 
   /// Brings back a core that is gone (the app back in front): what runs

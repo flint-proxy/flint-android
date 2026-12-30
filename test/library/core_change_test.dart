@@ -6,6 +6,7 @@ import 'package:flint/enum/enum.dart';
 import 'package:flint/l10n/l10n.dart';
 import 'package:flint/library/model.dart';
 import 'package:flint/library/providers.dart';
+import 'package:flint/providers/profile_refusal.dart';
 import 'package:flint/providers/providers.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -231,9 +232,11 @@ void main() {
     });
 
     test('with the tunnel off there is nothing to settle', () async {
+      await preferences.setCoreChange(toMihomo.toJson());
       final p = await phone(_Phone(_concordA, tunnel: false));
       await p.change(_mihomo, wasRunning: false);
       expect(p.onDisk, isNull);
+      expect(await preferences.getCoreChange(), isNull);
     });
 
     test('stands when the new core came up at the launch', () async {
@@ -294,12 +297,22 @@ void main() {
       RunningCore? running, {
       CoreStatus status = CoreStatus.connected,
       void Function(StatusQueue lane)? wished,
+      String? refused,
     }) {
       final container = ProviderContainer(
         overrides: [
           runningCoreProvider.overrideWith((_) async => running),
           coreStatusProvider.overrideWithBuild((_, _) => status),
           isStartProvider.overrideWithValue(false),
+          if (refused != null)
+            profileApplyResultProvider.overrideWithBuild(
+              (_, _) => (
+                profileId: 1,
+                failure: refused,
+                unanswered: false,
+                noServers: false,
+              ),
+            ),
         ],
       );
       wished?.call(container.read(statusQueueProvider));
@@ -393,6 +406,18 @@ void main() {
             ..want(false),
         ),
         isNull,
+      );
+    });
+
+    test('a refused profile counts with the tunnel kept off too', () async {
+      expect(
+        await failure(
+          _mihomo,
+          const RunningCore(selectedDir: null, cores: ['bundled']),
+          refused: 'unsupported proxy',
+          wished: (lane) => lane.want(false, source: WishSource.service),
+        ),
+        'unsupported proxy',
       );
     });
 

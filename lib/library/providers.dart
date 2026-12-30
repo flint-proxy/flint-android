@@ -139,11 +139,10 @@ class LibraryController extends Notifier<void> {
   /// [CoreDidNotStart] says why.
   Future<void> change(CorePick next, {required bool wasRunning}) async {
     final before = await inUse();
-    if (wasRunning) {
-      await preferences.setCoreChange(
-        CoreChange(before: before, next: next).toJson(),
-      );
-    }
+    // With the tunnel off nothing is left to settle, an older change included.
+    await preferences.setCoreChange(
+      wasRunning ? CoreChange(before: before, next: next).toJson() : null,
+    );
     await _settle(
       before: before,
       next: next,
@@ -265,7 +264,8 @@ class LibraryController extends Notifier<void> {
 
   @visibleForTesting
   Future<void> recycle({required bool wasRunning}) => recycleRemote(
-    wasRunning: wasRunning,
+    // Not when the person or the network rules have it off by now.
+    wasRunning: wasRunning && ref.read(runControllerProvider).wantsOn,
     recycle: ref.read(runControllerProvider).coreRecycle,
     keepsWish: true,
   );
@@ -290,11 +290,16 @@ class LibraryController extends Notifier<void> {
       return running.loadFailure?.reason ??
           appLocalizations.libNotAttached('$pick');
     }
+    // The profile ran with the core before: refused, it is this core's doing,
+    // whether or not the tunnel is wanted at the moment.
+    if (wasRunning) {
+      final refused = ref.read(profileApplyResultProvider)?.failure;
+      if (refused != null) return refused;
+    }
     if (wasRunning &&
         !ref.read(isStartProvider) &&
         ref.read(runControllerProvider).wantsOn) {
-      return ref.read(profileApplyResultProvider)?.failure ??
-          ref.read(coreFailureProvider) ??
+      return ref.read(coreFailureProvider) ??
           appLocalizations.setEngineNoTunnel;
     }
     return null;

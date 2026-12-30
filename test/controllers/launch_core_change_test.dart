@@ -52,6 +52,26 @@ void main() {
     expect(shown.error, isA<CoreDidNotStart>());
   });
 
+  test('a stop while the core is replaced stands', () async {
+    final h = harness(isInit: true);
+    await h.controller.launch();
+    await h.run.want(true);
+    expect(h.read(isStartProvider), isTrue);
+
+    final recycle = h.run.coreRecycle;
+    await recycle.stop();
+    expect(h.run.wantsOn, isTrue);
+    await h.run.want(false);
+    await recycle.restartCore(true);
+    expect(h.read(isStartProvider), isFalse);
+
+    // With no such stop the tunnel comes back.
+    await h.run.want(true);
+    await recycle.stop();
+    await recycle.restartCore(true);
+    expect(h.read(isStartProvider), isTrue);
+  });
+
   test('without one nothing starts by itself', () async {
     final library = _Library();
     final h = harness(
