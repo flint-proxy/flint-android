@@ -20,7 +20,7 @@ import java.util.concurrent.atomic.AtomicLong
 class ConcordCoreAdapter(
     private val transport: ConcordTransport,
     syncTimeoutSeconds: Long = 10L,
-    private val delayRunTimeoutSeconds: Long = 6L,
+    private val delayRunTimeoutSeconds: Long = DELAY_RUN_TIMEOUT_S,
     clientVersion: String = "1.1.0",
 ) : CoreAdapter {
     override val label: String = ActiveLibs.CONCORD
@@ -31,6 +31,10 @@ class ConcordCoreAdapter(
 
     @Volatile
     private var initialized: Boolean = false
+
+    // Whether a config runs: a tunnel over none would carry nothing.
+    @Volatile
+    private var configured: Boolean = false
 
     @Volatile
     private var loadFailedReason: String? = null
@@ -90,16 +94,17 @@ class ConcordCoreAdapter(
         val method = actionObj?.get("method")?.takeIf { it.isJsonPrimitive }?.asString.orEmpty()
         val rawData = actionObj?.get("data")
 
-        val localReply = handleLocalAction(id, method, rawData)
+        val localReply = ConcordActionMapper.payloadRefusal(method, rawData)
+            ?.let { ConcordActionMapper.actionError(id, method, it) }
+            ?: handleLocalAction(id, method, rawData)
         when {
             localReply != null -> callback(localReply)
+            method == "getConnections" -> client.readConnections { connections ->
+                callback(ConcordActionMapper.actionOk(id, method, JsonPrimitive(connections)))
+            }
             method == "fenceConfig" -> handleFenceConfig(id, rawData, callback)
             method == "testGroups" -> handleDelayRun(id, rawData, callback)
             method == "probeCurrentProxyIp" -> handleProbeCurrentProxyIp(id, rawData, callback)
-            method == "forwardHostLog" -> {
-                handleForwardHostLog(rawData)
-                callback(ConcordActionMapper.actionOk(id, method, JsonPrimitive(true)))
-            }
             method == "deleteFile" -> handleDeleteFile(id, rawData, callback)
             method == "setupConfig" || method == "updateConfig" ->
                 handleConfigMutation(id, method, data, rawData, callback)
@@ -160,6 +165,8 @@ class ConcordCoreAdapter(
             if (applyError == null) {
                 ConcordWarnings.log(applyResp)
                 if (gen != null) advanceAppliedGeneration(gen)
+                configured = true
+                startAfterQuickSetup()
             }
             callback(applyError.orEmpty())
         }
@@ -174,7 +181,11 @@ class ConcordCoreAdapter(
         dns: String,
         mtu: Int,
     ): String? {
-        if (!isLoaded()) return loadFailureReason()
+        val refusal = if (!isLoaded()) loadFailureReason() else NO_CONFIG.takeUnless { configured }
+        if (refusal != null) {
+            if (fd >= 0) runCatching { android.os.ParcelFileDescriptor.adoptFd(fd).close() }
+            return refusal
+        }
         val hostRc = installPlatformHost(bridge)
         if (hostRc != 0) {
             Logger.e("ConcordAdapter", "concord_set_platform_host returned $hostRc")
@@ -254,9 +265,23 @@ class ConcordCoreAdapter(
 
     override fun getTraffic(): String = client.lastTrafficJson
 
+    // A start without the app checks the port as soon as the config is taken.
+    private fun startAfterQuickSetup() {
+        val request = ConcordActionMapper.buildRpc(
+            client.nextId("quick-start"),
+            "startListener",
+            "engine.start",
+            JsonObject(),
+        )
+        val raw = client.sendRpcSync(request)
+        val err = if (raw == null) "timed out" else ConcordActionMapper.extractRpcError(raw)
+        if (err != null) Logger.w("ConcordAdapter", "engine.start after quickSetup: $err")
+    }
+
     private fun handleFenceConfig(id: String, rawData: JsonElement?, callback: (String?) -> Unit) {
         configExecutor.execute {
-            val gen = extractGeneration(rawData) ?: 0L
+            val gen = extractGeneration(rawData)
+                ?: return@execute callback(ConcordActionMapper.actionError(id, "fenceConfig", "no generation"))
             val req = ConcordActionMapper.buildRpc(
                 id = client.nextId("fence"),
                 actionMethod = "fenceConfig",
@@ -323,7 +348,10 @@ class ConcordCoreAdapter(
             val raw = client.sendRpcSync(request)
                 ?: return@execute callback(ConcordActionMapper.actionError(id, method, "${request.rpcMethod} timed out"))
             if (ConcordActionMapper.extractRpcError(raw) == null) {
-                if (method == "setupConfig") ConcordWarnings.log(raw)
+                if (method == "setupConfig") {
+                    ConcordWarnings.log(raw)
+                    configured = true
+                }
                 if (gen != null) advanceAppliedGeneration(gen)
             }
             callback(ConcordActionMapper.fromJsonRpcResponse(request, raw))
@@ -345,6 +373,7 @@ class ConcordCoreAdapter(
                 Logger.w("ConcordAdapter", "RPC $method failed: $err")
             }
             when (request.actionMethod) {
+                "resetTraffic" -> if (err == null) client.zeroTraffic()
                 "initClash" -> if (err == null) {
                     initialized = true
                     client.lastInitParams = ConcordActionMapper.mapInitParams(rawData)
@@ -352,6 +381,7 @@ class ConcordCoreAdapter(
                 }
                 "shutdown" -> {
                     initialized = false
+                    configured = false
                     clearPlatformHost()
                     logSink.close()
                     client.runAsync { client.shutdownSession() }
@@ -392,7 +422,8 @@ class ConcordCoreAdapter(
         }.toString()
         val req = ConcordActionMapper.toJsonRpc(actionJson)
             ?: return callback(ConcordActionMapper.actionOk(id, "testGroups", JsonPrimitive("[]")))
-        client.runDelayStream(req, delayRunTimeoutSeconds) { out ->
+        val older = ConcordActionMapper.delayRunFallback(client.nextId("delay-run"), rawData)
+        client.runDelayStream(req, delayRunTimeoutSeconds, older) { out ->
             callback(ConcordActionMapper.actionOk(id, "testGroups", JsonPrimitive(out.toString())))
         }
     }
@@ -525,7 +556,6 @@ class ConcordCoreAdapter(
         }
         "getTraffic" -> ConcordActionMapper.actionOk(id, method, JsonPrimitive(client.lastTrafficJson))
         "getTotalTraffic" -> ConcordActionMapper.actionOk(id, method, JsonPrimitive(client.lastTotalTrafficJson))
-        "getConnections" -> ConcordActionMapper.actionOk(id, method, JsonPrimitive(client.lastConnectionsJson))
         "subscribeConnections" -> {
             client.subscribeConnections()
             ConcordActionMapper.actionOk(id, method, JsonPrimitive(true))
@@ -536,49 +566,20 @@ class ConcordCoreAdapter(
         }
         "startLog" -> {
             client.subscribeLogs()
-            ConcordActionMapper.actionOk(id, method, JsonPrimitive(""))
+            ConcordActionMapper.actionOk(id, method, JsonPrimitive(true))
         }
         "stopLog" -> {
             client.unsubscribeLogs()
-            ConcordActionMapper.actionOk(id, method, JsonPrimitive(""))
+            ConcordActionMapper.actionOk(id, method, JsonPrimitive(true))
         }
         "getDnsQueries" -> ConcordActionMapper.actionOk(id, method, JsonPrimitive(client.getDnsQueriesJson()))
         "clearDnsQueries" -> {
             client.clearDnsQueries()
             ConcordActionMapper.actionOk(id, method, JsonPrimitive(true))
         }
-        "setLogFilePath" -> {
-            val path = rawData?.takeIf { it.isJsonPrimitive }?.asString.orEmpty()
-            val err = logSink.setLogFilePath(path)
+        else -> logSink.answer(id, method, rawData)?.also {
             if (initialized) client.runAsync { client.refreshLogSubscription() }
-            if (err.isEmpty()) {
-                ConcordActionMapper.actionOk(id, method, JsonPrimitive(""))
-            } else {
-                ConcordActionMapper.actionError(id, method, err)
-            }
         }
-        "setLogcatLevel" -> {
-            val level = rawData?.takeIf { it.isJsonPrimitive && it.asJsonPrimitive.isNumber }?.asInt
-                ?: ConcordLogSink.LEVEL_INFO
-            logSink.setLogcatLevel(level)
-            if (initialized) client.runAsync { client.refreshLogSubscription() }
-            ConcordActionMapper.actionOk(id, method, JsonPrimitive(""))
-        }
-        "setFileLevel" -> {
-            val level = rawData?.takeIf { it.isJsonPrimitive && it.asJsonPrimitive.isNumber }?.asInt
-                ?: ConcordLogSink.LEVEL_INFO
-            logSink.setFileLevel(level)
-            if (initialized) client.runAsync { client.refreshLogSubscription() }
-            ConcordActionMapper.actionOk(id, method, JsonPrimitive(""))
-        }
-        "setFileEnabled" -> {
-            val enabled = rawData?.takeIf { it.isJsonPrimitive && it.asJsonPrimitive.isBoolean }?.asBoolean
-                ?: false
-            logSink.setFileEnabled(enabled)
-            if (initialized) client.runAsync { client.refreshLogSubscription() }
-            ConcordActionMapper.actionOk(id, method, JsonPrimitive(""))
-        }
-        else -> null
     }
 
     private fun installPlatformHost(bridge: CoreTunBridge): Int =
@@ -620,10 +621,11 @@ class ConcordCoreAdapter(
     }
 
     private fun checkGenerationRefusal(gen: Long): String? {
-        val applied = appliedGeneration.get()
-        if (gen <= applied) return "stale generation $gen ≤ $applied"
+        // The fence first: the app asks again above the number it is told.
         val fenced = fencedGeneration.get()
         if (gen < fenced) return "stale generation $gen < $fenced (fenced)"
+        val applied = appliedGeneration.get()
+        if (gen <= applied) return "stale generation $gen ≤ $applied"
         return null
     }
 
@@ -637,30 +639,15 @@ class ConcordCoreAdapter(
             callback(ConcordActionMapper.actionError(id, "deleteFile", "empty path"))
             return
         }
-        val target = java.io.File(path)
         val err = runCatching {
-            if (target.exists() && !target.delete()) "failed to delete $path" else ""
+            deleteTree(java.io.File(path))
+            ""
         }.getOrElse { it.message ?: it.javaClass.simpleName }
         if (err.isEmpty()) {
             callback(ConcordActionMapper.actionOk(id, "deleteFile", JsonPrimitive("")))
         } else {
             callback(ConcordActionMapper.actionError(id, "deleteFile", err))
         }
-    }
-
-    private fun handleForwardHostLog(rawData: JsonElement?) {
-        val obj = when {
-            rawData == null -> null
-            rawData.isJsonObject -> rawData.asJsonObject
-            rawData.isJsonPrimitive && rawData.asJsonPrimitive.isString -> parseObject(rawData.asString)
-            else -> null
-        } ?: return
-        val tag = obj.get("tag")?.takeIf { it.isJsonPrimitive }?.asString?.takeIf { it.isNotBlank() } ?: "host"
-        val payload = obj.get("payload")?.takeIf { it.isJsonPrimitive }?.asString.orEmpty()
-        // Matches Dart's LogLevel index (0=debug, 1=info, 2=warning, 3=error, 4=silent).
-        // Logger.kt already wrote this line to logcat, so write to the file sink only.
-        val level = obj.get("level")?.takeIf { it.isJsonPrimitive && it.asJsonPrimitive.isNumber }?.asInt ?: 1
-        logSink.writeHostLog(level, tag, payload)
     }
 
     private fun extractGeneration(rawData: JsonElement?): Long? {
@@ -670,7 +657,7 @@ class ConcordCoreAdapter(
             rawData.isJsonPrimitive && rawData.asJsonPrimitive.isString -> parseObject(rawData.asString)
             else -> null
         }
-        return obj?.get("generation")?.takeIf { it.isJsonPrimitive }?.asLong
+        return obj?.get("generation")?.takeIf { it.isJsonPrimitive }?.let { runCatching { it.asLong }.getOrNull() }
     }
 
     private fun parseElement(json: String) =
@@ -680,6 +667,10 @@ class ConcordCoreAdapter(
         parseElement(json)?.takeIf { it.isJsonObject }?.asJsonObject
 
     companion object {
+        private const val NO_CONFIG = "no config applied: set up a config before starting the TUN"
+
+        // Only for a run whose end is lost: groups in groups wait for each other.
+        private const val DELAY_RUN_TIMEOUT_S = 60L
         private const val TUN_STOP_TIMEOUT_SECONDS = 3L
         private const val PROBE_URL = "https://ipinfo.io/json"
         private const val PROBE_TIMEOUT_MS = 8_000L

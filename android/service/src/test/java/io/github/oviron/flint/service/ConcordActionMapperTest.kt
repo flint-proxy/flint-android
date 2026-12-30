@@ -352,6 +352,7 @@ class ConcordActionMapperTest {
             "resetConnections",
             "closeConnection",
             "closeAllConnections",
+            "resetTraffic",
         )
         for (method in boolMethods) {
             val req = ConcordActionMapper.toJsonRpc("""{"id":"b-$method","method":"$method","data":""}""")!!
@@ -375,7 +376,6 @@ class ConcordActionMapperTest {
             "validateFilter",
             "getProxies",
             "getMemory",
-            "resetTraffic",
             "queryExternalProviders",
             "getExternalProvider",
             "updateExternalProvider",

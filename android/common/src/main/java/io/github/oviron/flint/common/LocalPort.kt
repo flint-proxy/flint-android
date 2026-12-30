@@ -57,6 +57,19 @@ object LocalPort {
         }
     }.isSuccess
 
+    /**
+     * Whether something listens on [port], on whatever address: a bind to all of them
+     * fails then. True too where the system will not say.
+     */
+    fun held(port: Int): Boolean = listOf(loopback, anyV4, anyV6).any { address ->
+        runCatching {
+            ServerSocket().use {
+                it.reuseAddress = true
+                it.bind(InetSocketAddress(address, port))
+            }
+        }.isFailure
+    }
+
     /** Whether the core answers on [port]: a TCP connection to [coreLoopback] within [timeoutMs]. */
     fun answers(port: Int, lan: Boolean, bindAddress: String = "*", timeoutMs: Int = 1000): Boolean =
         runCatching {

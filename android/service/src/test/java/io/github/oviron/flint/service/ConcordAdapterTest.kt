@@ -152,6 +152,7 @@ class ConcordAdapterTest {
                         transport.emit(session, """{"jsonrpc":"2.0","id":"$id","result":{}}""")
                     }.start()
                 }
+                "engine.start" -> transport.emit(session, """{"jsonrpc":"2.0","id":"$id","result":{}}""")
                 "config.fence" -> {
                     val fenced = obj.getAsJsonObject("params").get("generation").asLong
                     transport.emit(session, """{"jsonrpc":"2.0","id":"$id","result":{"applied":10,"fenced":$fenced}}""")
@@ -191,6 +192,33 @@ class ConcordAdapterTest {
             adapter.quickSetup("""{"home-dir":"/tmp"}""", """{"generation":11,"payload":{}}""", cb)
         }
         assertTrue("expected stale generation refusal, got: $staleReply", staleReply.startsWith("stale generation"))
+        // Below both, the bound told is the fence: the app asks again above it.
+        val older = awaitReply { cb -> adapter.quickSetup("""{"home-dir":"/tmp"}""", """{"generation":3}""", cb) }
+        assertEquals("stale generation 3 < 12 (fenced)", older)
+        assertTrue("nobody else opens the port", transport.sent.any { "engine.start" in it })
+        transport.shutdown()
+    }
+
+    @Test
+    fun `a config that takes long is waited for, not told as refused`() {
+        val transport = FakeTransport()
+        val adapter = ConcordCoreAdapter(transport, syncTimeoutSeconds = 1L)
+        transport.onSend.set { session, msg ->
+            val obj = JsonParser.parseString(msg).asJsonObject
+            val id = obj.get("id")?.asString ?: return@set
+            val answer = """{"jsonrpc":"2.0","id":"$id","result":{}}"""
+            when (obj.get("method").asString) {
+                "config.apply", "config.patch" -> Thread {
+                    Thread.sleep(1_500)
+                    transport.emit(session, answer)
+                }.start()
+                else -> transport.emit(session, answer)
+            }
+        }
+        for (method in listOf("setupConfig", "updateConfig")) {
+            val reply = awaitReply { cb -> adapter.invokeAction("""{"id":"s","method":"$method","data":"{}"}""", cb) }
+            assertEquals("""{"id":"s","method":"$method","code":0,"data":""}""", reply)
+        }
         transport.shutdown()
     }
 
@@ -202,7 +230,7 @@ class ConcordAdapterTest {
             val obj = JsonParser.parseString(msg).asJsonObject
             val id = obj.get("id")?.asString ?: return@set
             when (obj.get("method").asString) {
-                "core.hello", "tun.start", "tun.stop" ->
+                "core.hello", "config.apply", "tun.start", "tun.stop" ->
                     transport.emit(session, """{"jsonrpc":"2.0","id":"$id","result":{}}""")
             }
         }
@@ -215,6 +243,10 @@ class ConcordAdapterTest {
                 uid: Int,
             ): String = "10123\nio.example.app"
         }
+
+        assertTrue(adapter.startTun(-1, bridge, "tun0", "mixed", "10.0.0.2/30", "1.1.1.1", 1500)!!.startsWith("no config applied"))
+        assertTrue(transport.sent.none { "tun.start" in it })
+        awaitReply { cb -> adapter.invokeAction("""{"id":"s","method":"setupConfig","data":"{}"}""", cb) }
 
         transport.setPlatformHostRc = -1
         assertEquals("concord_set_platform_host failed: -1", adapter.startTun(9, bridge, "tun0", "mixed", "10.0.0.2/30", "1.1.1.1", 1500))
@@ -272,19 +304,21 @@ class ConcordAdapterTest {
     }
 
     @Test
-    fun `testGroups collects delay_run from params_data on single thread and drops done marker`() {
+    fun `testGroups tells each delay as it comes, answers with the last ones and drops done marker`() {
         val transport = FakeTransport()
+        val events = CopyOnWriteArrayList<String>()
         val adapter = ConcordCoreAdapter(transport, syncTimeoutSeconds = 2L, delayRunTimeoutSeconds = 2L)
+        adapter.setEventListener { if (it != null) events.add(it) }
         transport.onSend.set { session, msg ->
             val obj = JsonParser.parseString(msg).asJsonObject
             val id = obj.get("id")?.asString ?: return@set
             when (obj.get("method").asString) {
                 "core.hello" -> transport.emit(session, """{"jsonrpc":"2.0","id":"$id","result":{}}""")
-                "delay.run" -> {
+                "delay.runGroups" -> {
                     transport.emit(session, """{"jsonrpc":"2.0","id":"$id","result":{"sub":42,"snapshot":[]}}""")
                     transport.emit(
                         session,
-                        """{"jsonrpc":"2.0","method":"$/event","params":{"sub":42,"seq":1,"data":[{"name":"DE","value":85}]}}""",
+                        """{"jsonrpc":"2.0","method":"$/event","params":{"sub":42,"seq":1,"data":[{"name":"DE","value":85},{"name":"NL","url":"https://cp.cloudflare.com","value":-2}]}}""",
                     )
                     transport.emit(
                         session,
@@ -313,6 +347,108 @@ class ConcordAdapterTest {
         assertEquals("DE", arr[0].asJsonObject.get("name").asString)
         assertEquals("", arr[0].asJsonObject.get("url").asString)
         assertEquals(62, arr[1].asJsonObject.get("value").asInt)
+        val told = events.map { JsonParser.parseString(it).asJsonObject.getAsJsonObject("data") }
+            .filter { it.get("type").asString == "groupDelay" }.map { it.getAsJsonArray("data") }
+        assertEquals(2, told.size)
+        assertEquals("a failure is -1 to the app", -1, told[0][1].asJsonObject.get("value").asInt)
+        assertEquals(1, told[1].size())
+        transport.shutdown()
+    }
+
+    @Test
+    fun `testGroups on a core without delay_runGroups tests what the groups picked`() {
+        val transport = FakeTransport()
+        val adapter = ConcordCoreAdapter(transport, syncTimeoutSeconds = 2L, delayRunTimeoutSeconds = 2L)
+        transport.onSend.set { session, msg ->
+            val obj = JsonParser.parseString(msg).asJsonObject
+            val id = obj.get("id")?.asString ?: return@set
+            when (obj.get("method").asString) {
+                "core.hello" -> transport.emit(session, """{"jsonrpc":"2.0","id":"$id","result":{}}""")
+                "delay.runGroups" ->
+                    transport.emit(session, """{"jsonrpc":"2.0","id":"$id","error":{"code":-32601,"message":"no such method"}}""")
+                "delay.run" -> {
+                    val names = obj.getAsJsonObject("params").getAsJsonArray("proxies").map { it.asString }
+                    assertEquals(listOf("DE"), names)
+                    transport.emit(session, """{"jsonrpc":"2.0","id":"$id","result":{"sub":4}}""")
+                    transport.emit(
+                        session,
+                        """{"jsonrpc":"2.0","method":"$/event","params":{"sub":4,"seq":1,"data":[{"name":"DE","url":"u","value":9},{"type":"done"}]}}""",
+                    )
+                }
+            }
+        }
+        val reply = awaitReply { cb ->
+            adapter.invokeAction("""{"id":"tg","method":"testGroups","data":"{\"group-names\":[\"DE\"]}"}""", cb)
+        }
+        assertEquals("""[{"name":"DE","url":"u","value":9}]""", JsonParser.parseString(reply).asJsonObject.get("data").asString)
+        transport.shutdown()
+    }
+
+    @Test
+    fun `getConnections asks the core though nobody watches, and lets go of the watch`() {
+        val transport = FakeTransport()
+        val adapter = ConcordCoreAdapter(transport, syncTimeoutSeconds = 2L)
+        val events = CopyOnWriteArrayList<String>()
+        adapter.setEventListener { if (it != null) events.add(it) }
+        val asked = AtomicReference<String?>(null)
+        transport.onSend.set { session, msg ->
+            val obj = JsonParser.parseString(msg).asJsonObject
+            val id = obj.get("id")?.asString ?: return@set
+            when (obj.get("method").asString) {
+                "core.hello" -> transport.emit(session, """{"jsonrpc":"2.0","id":"$id","result":{}}""")
+                "connection.watch" -> {
+                    asked.set(id)
+                    transport.emit(
+                        session,
+                        """{"jsonrpc":"2.0","id":"$id","result":{"sub":3,"snapshot":{"connections":[{"id":42,"host":"a.test"}]}}}""",
+                    )
+                }
+            }
+        }
+        val reply = awaitReply { cb -> adapter.invokeAction("""{"id":"g","method":"getConnections","data":""}""", cb) }
+        val data = JsonParser.parseString(JsonParser.parseString(reply).asJsonObject.get("data").asString).asJsonObject
+        assertEquals("42", data.getAsJsonArray("connections")[0].asJsonObject.get("id").asString)
+        waitUntil { transport.sent.any { "$/cancel" in it && asked.get()!! in it } }
+        assertTrue("$events", events.none { "connections" in it })
+        transport.shutdown()
+    }
+
+    @Test
+    fun `a payload that is no object or names no proxy never reaches the core`() {
+        val transport = FakeTransport()
+        val adapter = ConcordCoreAdapter(transport, syncTimeoutSeconds = 2L)
+        val payloads = listOf(
+            "updateConfig" to "\"{\"",
+            "setupConfig" to "\"\"",
+            "testDelay" to "null",
+            "testGroups" to "[]",
+            "changeProxy" to """"{\"group-name\":\"G\"}"""",
+        )
+        for ((method, data) in payloads) {
+            val reply = awaitReply { cb -> adapter.invokeAction("""{"id":"x","method":"$method","data":$data}""", cb) }
+            val env = JsonParser.parseString(reply).asJsonObject
+            assertEquals(reply, -1, env.get("code").asInt)
+            assertTrue(reply, env.get("data").asString.startsWith(method))
+        }
+        assertTrue("${transport.sent}", transport.sent.none { "config." in it || "delay." in it || "proxy." in it })
+        transport.shutdown()
+    }
+
+    @Test
+    fun `deleteFile takes a folder whole but not what a link leads to`() {
+        val transport = FakeTransport()
+        val adapter = ConcordCoreAdapter(transport, syncTimeoutSeconds = 2L)
+        val outside = java.nio.file.Files.createTempDirectory("flint-kept")
+        val kept = outside.resolve("kept.txt").toFile().apply { writeText("x") }
+        val folder = java.nio.file.Files.createTempDirectory("flint-del")
+        folder.resolve("a/b").toFile().mkdirs()
+        folder.resolve("a/b/c").toFile().writeText("x")
+        java.nio.file.Files.createSymbolicLink(folder.resolve("link"), outside)
+        val reply = awaitReply { cb -> adapter.invokeAction("""{"id":"d","method":"deleteFile","data":"$folder"}""", cb) }
+        assertEquals("", JsonParser.parseString(reply).asJsonObject.get("data").asString)
+        assertFalse(folder.toFile().exists())
+        assertTrue(kept.exists())
+        outside.toFile().deleteRecursively()
         transport.shutdown()
     }
 
@@ -462,7 +598,7 @@ class ConcordAdapterTest {
         val logReq = JsonParser.parseString(
             transport.sent.first { it.contains(""""method":"log.watch"""") },
         ).asJsonObject.getAsJsonObject("params")
-        assertTrue("log.watch must set ignoreLogLevel:true", logReq.get("ignoreLogLevel").asBoolean)
+        assertFalse("the log-level of the config holds, as on mihomo", logReq.has("ignoreLogLevel"))
         assertEquals("debug", logReq.get("level").asString)
         Thread.sleep(20)
 
@@ -614,11 +750,6 @@ class ConcordAdapterTest {
                         ev.getAsJsonObject("data").toString().contains(""""id":"c42"""")
                 }
         }
-        val connsReply = awaitReply { cb ->
-            adapter.invokeAction("""{"id":"gc1","method":"getConnections","data":""}""", cb)
-        }
-        val connsData = JsonParser.parseString(connsReply).asJsonObject.get("data").asString
-        assertTrue(connsData.contains(""""id":"c42""""))
         transport.shutdown()
     }
 
@@ -782,14 +913,14 @@ class ConcordAdapterTest {
             val raw = awaitReply { cb -> adapter.invokeAction("""{"id":"dq","method":"getDnsQueries","data":""}""", cb) }
             val arr = JsonParser.parseString(JsonParser.parseString(raw).asJsonObject.get("data").asString).asJsonArray
             arr.size() == 500 &&
-                arr[499].asJsonObject.get("domain").asString == "h505.example" &&
+                arr[0].asJsonObject.get("domain").asString == "h505.example" &&
                 transport.sent.count { it.contains(""""method":"$/credit"""") } >= 505
         }
         val listRaw = awaitReply { cb -> adapter.invokeAction("""{"id":"dq2","method":"getDnsQueries","data":""}""", cb) }
         val arr = JsonParser.parseString(JsonParser.parseString(listRaw).asJsonObject.get("data").asString).asJsonArray
         assertEquals(500, arr.size())
-        assertEquals("h6.example", arr[0].asJsonObject.get("domain").asString)
-        assertEquals("h505.example", arr[499].asJsonObject.get("domain").asString)
+        assertEquals("h505.example", arr[0].asJsonObject.get("domain").asString)
+        assertEquals("h6.example", arr[499].asJsonObject.get("domain").asString)
         assertEquals("2023-11-14T22:13:20Z", arr[0].asJsonObject.get("time").asString)
 
         val clearRaw = awaitReply { cb -> adapter.invokeAction("""{"id":"dc","method":"clearDnsQueries","data":""}""", cb) }

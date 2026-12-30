@@ -17,8 +17,8 @@ class ConcordEventMapperTest {
         buf.appendIf(listOf(item("1.test"), item("2.test"), item("3.test"), item("4.test"))) { true }
         val arr = JsonParser.parseString(buf.toJsonArrayString()).asJsonArray
         assertEquals(3, arr.size())
-        assertEquals("2.test", arr[0].asJsonObject.get("domain").asString)
-        assertEquals("4.test", arr[2].asJsonObject.get("domain").asString)
+        assertEquals("the newest first", "4.test", arr[0].asJsonObject.get("domain").asString)
+        assertEquals("2.test", arr[2].asJsonObject.get("domain").asString)
 
         buf.clear()
         assertEquals("[]", buf.toJsonArrayString())

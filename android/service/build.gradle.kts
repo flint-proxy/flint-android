@@ -12,6 +12,14 @@ android {
 
     defaultConfig {
         minSdk = libs.versions.minSdk.get().toInt()
+        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+    }
+
+    // The contract tests load a core by its path, as the app does.
+    packaging {
+        jniLibs {
+            useLegacyPackaging = true
+        }
     }
 
     buildFeatures {
@@ -45,4 +53,8 @@ dependencies {
     testImplementation(fileTree("../core/libs") { include("libmihomo-android-v*.aar", "libconcord-android-v*.aar") })
     testImplementation(libs.junit)
     testImplementation(libs.kotlinx.coroutines.test)
+    androidTestImplementation(fileTree("../core/libs") { include("libmihomo-android-v*.aar", "libconcord-android-v*.aar") })
+    androidTestImplementation(libs.junit)
+    androidTestImplementation(libs.androidx.test.runner)
+    androidTestImplementation(libs.androidx.test.junit)
 }

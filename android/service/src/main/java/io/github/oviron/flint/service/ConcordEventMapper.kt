@@ -17,8 +17,13 @@ internal object ConcordEventMapper {
     fun normalizeDelayItem(raw: JsonObject): JsonObject = JsonObject().apply {
         addProperty("name", raw.str("name"))
         addProperty("url", raw.str("url"))
-        addProperty("value", raw.intOrNull("value") ?: -1)
+        addProperty("value", toDelay(raw.intOrNull("value")))
     }
+
+    /** Concord tells a failure (-2) from a timeout (-1); the app has -1 for both. */
+    fun toDelay(value: Int?): Int = value?.coerceAtLeast(NO_DELAY) ?: NO_DELAY
+
+    private const val NO_DELAY = -1
 
     fun toDartDnsQuery(entry: JsonObject): JsonObject {
         val timeRaw = entry.get("time")?.takeIf { it.isJsonPrimitive }?.asJsonPrimitive
@@ -81,6 +86,14 @@ internal object ConcordEventMapper {
             addProperty("process", conn.str("process"))
             addProperty("processPath", conn.str("processPath"))
             addProperty("uid", conn.intOrNull("uid") ?: 0)
+            addProperty("dnsMode", conn.str("dnsMode").ifEmpty { "normal" })
+            addProperty("remoteDestination", conn.str("remoteDestination"))
+            addProperty("specialRules", conn.str("specialRules"))
+            addProperty("specialProxy", conn.str("specialProxy"))
+            addProperty("sourceIPASN", conn.str("sourceAsn"))
+            addProperty("destinationIPASN", conn.str("destinationAsn"))
+            conn.get("sourceGeoIp")?.let { add("sourceGeoIP", it) }
+            conn.get("destinationGeoIp")?.let { add("destinationGeoIP", it) }
         }
         return JsonObject().apply {
             addProperty("id", id)

@@ -161,6 +161,9 @@ jobs:
           :service:testDebugUnitTest --rerun
           :app:testDebugUnitTest --rerun
 
+  core-contract:
+    uses: ./.github/workflows/core-contract.yaml
+
   locale-parity:
     runs-on: ubuntu-latest
     timeout-minutes: 3
@@ -257,7 +260,7 @@ jobs:
     if: github.event_name != 'pull_request'
     runs-on: ubuntu-latest
     timeout-minutes: 45
-    needs: [format, analyze, dead-code, test, kotlin-test, detekt, locale-parity, shellcheck]
+    needs: [format, analyze, dead-code, test, kotlin-test, core-contract, detekt, locale-parity, shellcheck]
 
     steps:
       - name: Checkout

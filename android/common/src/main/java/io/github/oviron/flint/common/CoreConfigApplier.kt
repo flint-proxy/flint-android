@@ -97,8 +97,8 @@ class CoreConfigApplier(
         PortClaim(at, free)
     }
 
-    // The core opens the port of a config it takes, the service on or off; with
-    // [claim] the claim follows a yes (portsIfRan), told to [asking] before the
+    // A running core opens the port of a config it takes, a stopped one at its
+    // start; with [claim] the claim follows a yes (portsIfRan), told to [asking] before the
     // core gets it; without it the caller keeps the claim. Any other answer
     // leaves the claim as it is: a refused config changes nothing that runs,
     // and the core keeps the config it ran and its port, or holds none when it

@@ -23,8 +23,9 @@ internal class ConcordDnsBuffer(private val capacity: Int = DEFAULT_CAPACITY) {
         }
     }
 
+    /** The newest first, as mihomo lists them. */
     fun toJsonArrayString(): String = synchronized(entries) {
-        JsonArray().apply { entries.forEach(::add) }.toString()
+        JsonArray().apply { entries.asReversed().forEach(::add) }.toString()
     }
 
     fun clear() {

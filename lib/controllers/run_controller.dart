@@ -324,8 +324,6 @@ class RunController {
       ..down();
     if (listeners) {
       _listenersUp = false;
-      // Only the tunnel closes: the core keeps its port (listener.Cleanup),
-      // which stays ours.
       await _bestEffort('close the listeners', _core.stopListener);
     }
     final plugin = service ? _service : null;

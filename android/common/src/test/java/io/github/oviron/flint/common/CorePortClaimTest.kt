@@ -100,4 +100,10 @@ class CorePortClaimTest {
         assertTrue(mayListen(at.port, at.lan, owned = setOf(7890), bindAddress = at.bindAddress) { _, _ -> false })
         assertTrue(portStarts(verify = true, answers = true))
     }
+
+    @Test
+    fun `a claim keeps only the ports something listens on`() {
+        assertEquals(setOf(7890), stillHeld(setOf(0, 7890, 7891)) { it == 7890 })
+        assertEquals(emptySet<Int>(), stillHeld(setOf(7890)) { false })
+    }
 }

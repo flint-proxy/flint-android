@@ -102,4 +102,16 @@ class LocalPortTest {
         assertFalse(LocalPort.usable(7890, lan = true, tries = 4) { _, _ -> asked++; false })
         assertEquals(4, asked)
     }
+
+    @Test
+    fun `held says whether anything listens on the port, wherever it is bound`() {
+        for (address in listOf("127.0.0.1", "0.0.0.0", "::")) {
+            val port = ServerSocket().use { server ->
+                server.bind(InetSocketAddress(InetAddress.getByName(address), 0))
+                assertTrue(address, LocalPort.held(server.localPort))
+                server.localPort
+            }
+            assertFalse(address, LocalPort.held(port))
+        }
+    }
 }
