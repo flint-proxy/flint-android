@@ -193,6 +193,19 @@ class ActiveLibsTest {
     }
 
     @Test
+    fun aDownloadThatDoesNotLoadIsNoLongerInstalled() {
+        val broken = installed("concord-v1")
+        val other = installed("concord-v2")
+        libs.setActive(ActiveLibs.CONCORD, broken.path)
+
+        libs.markFailed(ActiveLibs.CONCORD, broken.path, "changed since its install")
+
+        assertEquals(listOf(other.name), libs.installed().map { it.name })
+        assertFalse(broken.exists())
+        assertEquals("changed since its install", libs.failure(ActiveLibs.CONCORD)?.reason)
+    }
+
+    @Test
     fun aCoreInstalledBeforeBridgesWereRecordedStillLoads() {
         val dir = core(File(libs.root, "mihomo-v1")).also { libs.recordVerified(it, so) }
 

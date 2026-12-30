@@ -27,7 +27,7 @@ import java.util.concurrent.atomic.AtomicReference
 internal class ConcordSessionClient(
     private val transport: ConcordTransport,
     private val syncTimeoutSeconds: Long = 10L,
-    private val clientVersion: String = "1.0.2",
+    private val clientVersion: String = "1.1.0",
     private val onCoreEvent: (type: String, data: JsonElement) -> Unit,
     private val wantBackgroundLogs: () -> Boolean = { false },
     private val onBackgroundLog: (level: String, payload: String) -> Unit = { _, _ -> },

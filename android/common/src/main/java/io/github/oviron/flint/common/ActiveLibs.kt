@@ -240,9 +240,12 @@ class ActiveLibsFile(private val filesDir: File) {
 
     // :remote could not load [dir] ("" for the APK's copy): drop the pointer and
     // record why, unless another core was picked meanwhile, which it says nothing of.
+    // A download that does not load loses its record too, so it is no longer offered
+    // as installed ([installed] deletes it) but to be downloaded again.
     fun markFailed(label: String, dir: String, reason: String) = update { json ->
         if (json.string(label).orEmpty() != dir) return@update
         json.remove(label)
+        installedFolder(dir)?.let { json.getAsJsonObject(VERIFIED)?.remove(it.path) }
         json.add(
             failedKey(label),
             JsonObject().apply {

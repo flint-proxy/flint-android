@@ -170,7 +170,7 @@ class CoreProblemCard extends ConsumerWidget {
       actions: [
         EventAction(
           label: l10n.homeCoreOpen,
-          onPressed: () => IskraRoutes.openCoreVersion(context),
+          onPressed: () => IskraRoutes.openCore(context),
         ),
         if (running.replaces != null)
           EventAction(

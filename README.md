@@ -36,7 +36,7 @@ Flint runs its proxy core directly inside Android via **100% native JNI** — no
 | | **mihomo** *(default)* | **Concord** |
 | :--- | :--- | :--- |
 | What it is | The Go core of the Clash family, proven over years | A young core written in Rust that reads the same profiles |
-| Where it is | Built into the app | Downloaded when you pick it (about 63 MB), signatures checked on the phone |
+| Where it is | Built into the app | Downloaded when you pick it (about 60 MB), signatures checked on the phone |
 | Memory | More | Less |
 | Protocols | Everything Flint can import | Most of it; a server with settings it does not support is skipped and named, the others work |
 | Source | [oviron/libmihomo-android](https://github.com/oviron/libmihomo-android) on [oviron/mihomo](https://github.com/oviron/mihomo) | [oviron/concord](https://github.com/oviron/concord), a fork of [concord-net/concord](https://github.com/concord-net/concord) |

@@ -21,7 +21,7 @@ class ConcordCoreAdapter(
     private val transport: ConcordTransport,
     syncTimeoutSeconds: Long = 10L,
     private val delayRunTimeoutSeconds: Long = 6L,
-    clientVersion: String = "1.0.2",
+    clientVersion: String = "1.1.0",
 ) : CoreAdapter {
     override val label: String = ActiveLibs.CONCORD
     override val coreSoName: String = "libconcord.so"

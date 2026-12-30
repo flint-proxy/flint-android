@@ -136,97 +136,100 @@ class _EngineCard extends ConsumerWidget {
       release: release,
     );
     final concord = label == kLibConcord;
-    return IskraCard(
-      padding: const EdgeInsets.all(IskraSpace.card),
-      borderColor: selected ? t.accent : null,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Row(
-            spacing: IskraSpace.s2,
-            children: [
-              Expanded(
-                child: Text(
-                  engineName(label),
-                  style: IskraType.title.copyWith(color: t.text),
+    return Semantics(
+      container: true,
+      child: IskraCard(
+        padding: const EdgeInsets.all(IskraSpace.card),
+        borderColor: selected ? t.accent : null,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(
+              spacing: IskraSpace.s2,
+              children: [
+                Expanded(
+                  child: Text(
+                    engineName(label),
+                    style: IskraType.title.copyWith(color: t.text),
+                  ),
                 ),
-              ),
-              if (running?.label == label)
-                IskraBadge(
-                  l.libRunning,
-                  icon: IskraIcons.checkCircle,
-                  tone: IskraTone.ok,
-                )
-              else if (selected && running?.replaces == null)
-                IskraBadge(l.libInUse, tone: IskraTone.accent)
-              else if (concord)
-                IskraBadge(l.setEngineNew),
-            ],
-          ),
-          const SizedBox(height: IskraSpace.s1),
-          Text(
-            concord ? l.setEngineConcordAbout : l.setEngineMihomoAbout,
-            style: IskraType.bodyS.copyWith(color: t.text2),
-          ),
-          const SizedBox(height: IskraSpace.s3),
-          for (final (good, text)
-              in concord
-                  ? [
-                      (true, l.setEngineConcordMemory),
-                      (true, l.setEngineConcordProfiles),
-                      (false, l.setEngineConcordGaps),
-                    ]
-                  : [
-                      (true, l.setEngineMihomoFull),
-                      (true, l.setEngineMihomoReady),
-                      (false, l.setEngineMihomoMemory),
-                    ])
-            _Fact(text: text, good: good),
-          if (running != null &&
-              running.label == label &&
-              running.skippedNodes.isNotEmpty) ...[
+                if (running?.label == label)
+                  IskraBadge(
+                    l.libRunning,
+                    icon: IskraIcons.checkCircle,
+                    tone: IskraTone.ok,
+                  )
+                else if (selected && running?.replaces == null)
+                  IskraBadge(l.libInUse, tone: IskraTone.accent)
+                else if (concord)
+                  IskraBadge(l.setEngineNew),
+              ],
+            ),
             const SizedBox(height: IskraSpace.s1),
             Text(
-              l.setEngineSkipped(running.skippedNodes.join(', ')),
-              style: IskraType.caption.copyWith(color: t.warn),
+              concord ? l.setEngineConcordAbout : l.setEngineMihomoAbout,
+              style: IskraType.bodyS.copyWith(color: t.text2),
             ),
-          ],
-          if (mine != null && !mine.busy) ...[
-            const SizedBox(height: IskraSpace.s2),
-            _Failure(change: mine),
-          ],
-          if (mine != null && mine.busy)
-            _Progress(change: mine)
-          else if (offer != EngineOffer.none) ...[
             const SizedBox(height: IskraSpace.s3),
-            IskraButton(
-              expand: true,
-              variant: concord
-                  ? IskraButtonVariant.primary
-                  : IskraButtonVariant.secondary,
-              icon: offer == EngineOffer.use ? null : IskraIcons.download,
-              label: switch (offer) {
-                EngineOffer.download => l.setEngineDownload(
-                  release!.sizeBytes.traffic.show,
-                ),
-                EngineOffer.update => l.setEngineUpdate(
-                  release!.sizeBytes.traffic.show,
-                ),
-                _ => l.setEngineUse(engineName(label)),
-              },
-              onPressed: busy
-                  ? null
-                  : () => unawaited(
-                      _use(
-                        context,
-                        ref,
-                        download: offer == EngineOffer.use ? null : release,
-                        update: offer == EngineOffer.update,
+            for (final (good, text)
+                in concord
+                    ? [
+                        (true, l.setEngineConcordMemory),
+                        (true, l.setEngineConcordProfiles),
+                        (false, l.setEngineConcordGaps),
+                      ]
+                    : [
+                        (true, l.setEngineMihomoFull),
+                        (true, l.setEngineMihomoReady),
+                        (false, l.setEngineMihomoMemory),
+                      ])
+              _Fact(text: text, good: good),
+            if (running != null &&
+                running.label == label &&
+                running.skippedNodes.isNotEmpty) ...[
+              const SizedBox(height: IskraSpace.s1),
+              Text(
+                l.setEngineSkipped(running.skippedNodes.join(', ')),
+                style: IskraType.caption.copyWith(color: t.warn),
+              ),
+            ],
+            if (mine != null && !mine.busy) ...[
+              const SizedBox(height: IskraSpace.s2),
+              _Failure(change: mine),
+            ],
+            if (mine != null && mine.busy)
+              _Progress(change: mine)
+            else if (offer != EngineOffer.none) ...[
+              const SizedBox(height: IskraSpace.s3),
+              IskraButton(
+                expand: true,
+                variant: concord
+                    ? IskraButtonVariant.primary
+                    : IskraButtonVariant.secondary,
+                icon: offer == EngineOffer.use ? null : IskraIcons.download,
+                label: switch (offer) {
+                  EngineOffer.download => l.setEngineDownload(
+                    release!.sizeBytes.traffic.show,
+                  ),
+                  EngineOffer.update => l.setEngineUpdate(
+                    release!.sizeBytes.traffic.show,
+                  ),
+                  _ => l.setEngineUse(engineName(label)),
+                },
+                onPressed: busy
+                    ? null
+                    : () => unawaited(
+                        _use(
+                          context,
+                          ref,
+                          download: offer == EngineOffer.use ? null : release,
+                          update: offer == EngineOffer.update,
+                        ),
                       ),
-                    ),
-            ),
+              ),
+            ],
           ],
-        ],
+        ),
       ),
     );
   }
