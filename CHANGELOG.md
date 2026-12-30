@@ -6,6 +6,9 @@ Stable releases of Flint (`io.github.oviron.flint`). Canary builds (`canary-<N>`
 
 ### Fixed
 
+- **Geo databases on Concord:** **Update the ones in use** now works there too and says how it went; it always failed with an error. It needs Concord `v0.1.1-flint.2` or newer: with an older one, Flint asks you to update the core.
+- **Slow provider updates on Concord:** an update of a provider that took longer than 15 seconds was reported as failed although the core went on with it.
+- **Nothing to update:** when no geo database is in use, the button says so instead of "Databases updated".
 - **Cleaner reports:** the domain of a routing rule in the core's connection lines is now taken out of crash reports and problem reports, like the other names in those lines.
 
 ## v1.1.1 - 2026-12-30

@@ -1702,6 +1702,8 @@
   "setGeoMissing": "端末にありません。ルールが必要とするときにダウンロードされます",
   "setGeoUpdateAll": "使用中のものを更新",
   "setGeoUpdated": "データベースを更新しました",
+  "setGeoNoneInUse": "現在使用中のデータベースはありません",
+  "setGeoCoreTooOld": "このバージョンの Concord は手動でのデータベース更新に対応していません。「設定」→「詳細設定」→「コア」で更新してください",
   "setGeoUrl": "データベースのアドレス",
   "setGeoSource": "取得元: {source}。データベースをタップするとアドレスを変更できます。",
   "@setGeoSource": {

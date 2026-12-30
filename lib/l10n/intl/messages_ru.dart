@@ -2682,6 +2682,9 @@ class MessageLookup extends MessageLookupByLibrary {
       "«Всегда» тратит батарею. Если режим задан в профиле, действует он.",
     ),
     "setFindStrict": MessageLookupByLibrary.simpleMessage("Для правил"),
+    "setGeoCoreTooOld": MessageLookupByLibrary.simpleMessage(
+      "Эта версия Concord не умеет обновлять базы по кнопке. Обновите её: Настройки → Расширенные → Ядро",
+    ),
     "setGeoDaily": MessageLookupByLibrary.simpleMessage("Каждый день"),
     "setGeoEvery3Days": MessageLookupByLibrary.simpleMessage("Раз в 3 дня"),
     "setGeoImport": m193,
@@ -2697,6 +2700,9 @@ class MessageLookup extends MessageLookupByLibrary {
     ),
     "setGeoMissing": MessageLookupByLibrary.simpleMessage(
       "Нет на устройстве, скачается, когда понадобится правилу",
+    ),
+    "setGeoNoneInUse": MessageLookupByLibrary.simpleMessage(
+      "Сейчас базы не используются",
     ),
     "setGeoSource": m198,
     "setGeoSourceMixed": MessageLookupByLibrary.simpleMessage(

@@ -9,6 +9,7 @@ import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.io.File
 import java.nio.charset.StandardCharsets
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.CopyOnWriteArrayList
@@ -333,7 +334,13 @@ class ConcordAdapterTest {
         awaitReply { cb ->
             adapter.invokeAction("""{"id":"i1","method":"initClash","data":"{\"home-dir\":\"/h\",\"version\":37}"}""", cb)
         }
-        waitUntil { transport.sent.any { it.contains(""""method":"traffic.watch"""") } }
+        // Both streams of a fresh session: one still on its way would meet the
+        // broken send below and lose a session of its own.
+        waitUntil {
+            listOf("traffic.watch", "dns.watch").all { method ->
+                transport.sent.any { it.contains(""""method":"$method"""") }
+            }
+        }
         assertEquals(1L, lastSession.get())
 
         // Simulate broken send: callback must fire exactly ONCE.
@@ -365,6 +372,64 @@ class ConcordAdapterTest {
         )
         waitUntil { transport.closedSessions.contains(1L) }
         assertFalse(adapter.getTraffic().contains("99999"))
+        transport.shutdown()
+    }
+
+    // The app's own list of actions, from its source.
+    private fun appActions(): List<String> {
+        val root = generateSequence(File(System.getProperty("user.dir")!!).absoluteFile) { it.parentFile }
+            .first { File(it, "lib/enum/enum.dart").isFile }
+        val body = File(root, "lib/enum/enum.dart").readText()
+            .substringAfter("enum ActionMethod {").substringBefore("}")
+        // `message` comes from the core.
+        return body.split(",").map { it.trim() }.filter { it.isNotEmpty() && it != "message" }
+    }
+
+    @Test
+    fun `every action of the app has an answer on Concord`() {
+        val transport = FakeTransport()
+        val adapter = ConcordCoreAdapter(transport, syncTimeoutSeconds = 2L, delayRunTimeoutSeconds = 1L)
+        transport.onSend.set { session, msg ->
+            val id = JsonParser.parseString(msg).asJsonObject.get("id")?.asString ?: return@set
+            transport.emit(session, """{"jsonrpc":"2.0","id":"$id","result":{}}""")
+        }
+        val actions = appActions()
+        assertTrue("$actions", actions.size > 40 && "updateGeoDatabases" in actions)
+        val unsupported = ConcurrentHashMap.newKeySet<String>()
+        for (action in actions) {
+            adapter.invokeAction("""{"id":"$action","method":"$action","data":null}""") { reply ->
+                if (reply.orEmpty().contains("unsupported by concord")) unsupported.add(action)
+            }
+        }
+        // A country by address is no business of the core: connections show no
+        // flags on Concord. Anything else here is a button that only fails.
+        assertEquals(setOf("getCountryCode"), unsupported.toSet())
+        transport.shutdown()
+    }
+
+    @Test
+    fun `a geo update outlasts the usual timeout`() {
+        val transport = FakeTransport()
+        val adapter = ConcordCoreAdapter(transport, syncTimeoutSeconds = 1L)
+        val asked = AtomicReference<String?>(null)
+        transport.onSend.set { session, msg ->
+            val obj = JsonParser.parseString(msg).asJsonObject
+            val id = obj.get("id")?.asString ?: return@set
+            when (obj.get("method").asString) {
+                "core.hello" -> transport.emit(session, """{"jsonrpc":"2.0","id":"$id","result":{}}""")
+                "geo.updateUsed" -> asked.set(id)
+            }
+        }
+        val replies = CopyOnWriteArrayList<String?>()
+        adapter.invokeAction("""{"id":"g1","method":"updateGeoDatabases","data":null}""") { replies.add(it) }
+        waitUntil { asked.get() != null }
+        // Past the six seconds another call gets with this timeout.
+        Thread.sleep(6_300)
+        assertTrue(replies.isEmpty())
+        transport.emit(1L, """{"jsonrpc":"2.0","id":"g1","result":{"files":[]}}""")
+        waitUntil { replies.isNotEmpty() }
+        assertEquals(1, replies.size)
+        assertEquals(0, JsonParser.parseString(replies.first()).asJsonObject.get("code").asInt)
         transport.shutdown()
     }
 

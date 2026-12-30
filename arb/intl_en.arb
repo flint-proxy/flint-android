@@ -1702,6 +1702,8 @@
   "setGeoMissing": "Not on the device; downloaded when a rule needs it",
   "setGeoUpdateAll": "Update the ones in use",
   "setGeoUpdated": "Databases updated",
+  "setGeoNoneInUse": "No database is in use right now",
+  "setGeoCoreTooOld": "This version of Concord cannot update databases on request. Update it in Settings → Advanced → Core",
   "setGeoUrl": "Database address",
   "setGeoSource": "Source: {source}. Tap a database to change its address.",
   "@setGeoSource": {

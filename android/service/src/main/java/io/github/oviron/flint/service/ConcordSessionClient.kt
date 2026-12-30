@@ -139,7 +139,14 @@ internal class ConcordSessionClient(
             onRawResponse(rpcErrorJson(request.id, lastSessionError ?: "failed to open concord session"))
             return
         }
-        sendOnSession(state, request, onRawResponse, closeOnFailure = true)
+        sendOnSession(
+            state,
+            request,
+            onRawResponse,
+            closeOnFailure = true,
+            timeoutSeconds = ConcordActionMapper.timeoutSeconds(request.actionMethod)
+                ?: (syncTimeoutSeconds + PENDING_GRACE_SECONDS),
+        )
     }
 
     fun sendRpcSync(request: ConcordActionMapper.RpcRequest, timeoutSeconds: Long = syncTimeoutSeconds): String? {

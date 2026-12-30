@@ -1,6 +1,7 @@
 // GENERATED CODE - DO NOT MODIFY BY HAND
 import 'package:material_ui/material_ui.dart';
 import 'package:intl/intl.dart';
+
 import 'intl/messages_all.dart';
 
 // **************************************************************************
@@ -10926,6 +10927,26 @@ class AppLocalizations {
     );
   }
 
+  /// `No database is in use right now`
+  String get setGeoNoneInUse {
+    return Intl.message(
+      'No database is in use right now',
+      name: 'setGeoNoneInUse',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `This version of Concord cannot update databases on request. Update it in Settings → Advanced → Core`
+  String get setGeoCoreTooOld {
+    return Intl.message(
+      'This version of Concord cannot update databases on request. Update it in Settings → Advanced → Core',
+      name: 'setGeoCoreTooOld',
+      desc: '',
+      args: [],
+    );
+  }
+
   /// `Database address`
   String get setGeoUrl {
     return Intl.message(
@@ -14314,8 +14335,7 @@ class AppLocalizations {
   String crashCardText(int count) {
     return Intl.plural(
       count,
-      one:
-          'A report is saved on this phone. Send it so the cause gets fixed? It has no addresses or keys.',
+      one: 'A report is saved on this phone. Send it so the cause gets fixed? It has no addresses or keys.',
       other:
           '$count reports are saved on this phone. Send them so the cause gets fixed? They have no addresses or keys.',
       name: 'crashCardText',

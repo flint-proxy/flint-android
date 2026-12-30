@@ -62,6 +62,7 @@ object ConcordActionMapper {
             "getExternalProvider" -> "provider.get" to mapProviderNameParams(rawData)
             "updateExternalProvider" -> "provider.update" to mapProviderNameParams(rawData)
             "sideLoadExternalProvider" -> "provider.sideLoad" to mapSideLoadParams(rawData)
+            "updateGeoDatabases" -> "geo.updateUsed" to JsonObject()
             "crash" -> "debug.crash" to JsonObject()
             else -> null
         }
@@ -116,6 +117,12 @@ object ConcordActionMapper {
 
     fun buildTrafficWatchParams(): JsonObject = JsonObject()
 
+    /** How long to wait for the answer of [actionMethod]; null for the usual time. */
+    fun timeoutSeconds(actionMethod: String): Long? = when (actionMethod) {
+        "updateGeoDatabases", "updateExternalProvider" -> DOWNLOAD_TIMEOUT_SECONDS
+        else -> null
+    }
+
     /**
      * Wraps a JSON-RPC 2.0 response into Flint's `ActionResult` envelope
      * (`{"id": "...", "method": "...", "code": 0|-1, "data": ...}`).
@@ -143,6 +150,7 @@ object ConcordActionMapper {
                 "queryExternalProviders" -> actionEnvelope(request.id, request.actionMethod, -1, JsonPrimitive("[]"))
                 "getExternalProvider" -> actionEnvelope(request.id, request.actionMethod, -1, JsonPrimitive(""))
                 "crash" -> actionEnvelope(request.id, request.actionMethod, -1, JsonPrimitive(false))
+                "updateGeoDatabases" -> actionError(request.id, request.actionMethod, geoUpdateError(error, message))
                 else -> actionError(request.id, request.actionMethod, message)
             }
         }
@@ -193,6 +201,8 @@ object ConcordActionMapper {
                 actionOk(request.id, request.actionMethod, JsonPrimitive(payload))
             }
 
+            "updateGeoDatabases" -> mapGeoUpdateResponse(request, result)
+
             "testGroups" -> actionOk(request.id, request.actionMethod, JsonPrimitive("[]"))
 
             else -> {
@@ -203,6 +213,26 @@ object ConcordActionMapper {
                 }
                 actionOk(request.id, request.actionMethod, data)
             }
+        }
+    }
+
+    // Concord up to v0.1.1-flint.1 has no such method, and stays on the phone
+    // until the person updates it.
+    private fun geoUpdateError(error: JsonObject, message: String): String {
+        val code = error.get("code")?.takeIf { it.isJsonPrimitive }?.asInt
+        return if (code == METHOD_NOT_FOUND) CORE_TOO_OLD else message
+    }
+
+    // The results as they come: the app takes anything but a list for success.
+    private fun mapGeoUpdateResponse(request: RpcRequest, result: JsonElement?): String {
+        val files = result?.takeIf { it.isJsonObject }?.asJsonObject?.get("files")?.takeIf { it.isJsonArray }
+        val valid = files?.asJsonArray?.all {
+            it.isJsonObject && it.asJsonObject.has("type") && it.asJsonObject.has("updated")
+        }
+        return if (files != null && valid == true) {
+            actionOk(request.id, request.actionMethod, files)
+        } else {
+            actionError(request.id, request.actionMethod, "invalid geo update response from concord")
         }
     }
 
@@ -592,6 +622,15 @@ object ConcordActionMapper {
         val el = get(key) ?: return default
         return if (el.isJsonPrimitive) el.asString else default
     }
+
+    private const val METHOD_NOT_FOUND = -32601
+
+    // The app knows this answer by its text: coreTooOld in lib/core/interface.dart.
+    private const val CORE_TOO_OLD = "core too old"
+
+    // Concord answers these once a download has ended, which it gives up to
+    // 90 seconds; the app itself waits three minutes.
+    private const val DOWNLOAD_TIMEOUT_SECONDS = 150L
 
     private const val ZERO_TIMESTAMP = "0001-01-01T00:00:00Z"
     private const val MILLIS_THRESHOLD = 1_000_000_000_000L

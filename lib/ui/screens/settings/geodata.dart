@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:flint/controllers/geo_controller.dart';
 import 'package:flint/common/common.dart';
+import 'package:flint/core/interface.dart';
 import 'package:flint/enum/enum.dart';
 import 'package:flint/l10n/l10n.dart';
 import 'package:flint/models/models.dart';
@@ -85,10 +86,12 @@ class _GeodataViewState extends ConsumerState<GeodataView> {
     if (!mounted || error == null) return;
     if (error.isEmpty) {
       showIskraToast(context, l.setGeoUpdated);
+    } else if (error == geoNoneInUse) {
+      showIskraToast(context, l.setGeoNoneInUse);
     } else {
       showIskraToast(
         context,
-        error,
+        error == coreTooOld ? l.setGeoCoreTooOld : error,
         icon: IskraIcons.error,
         tone: IskraTone.danger,
       );
