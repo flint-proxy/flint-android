@@ -6,6 +6,7 @@ import 'package:flint/ui/ui_host.dart';
 import 'package:flint/common/common.dart';
 import 'package:flint/enum/enum.dart';
 import 'package:flint/l10n/l10n.dart';
+import 'package:flint/library/engine_switch.dart';
 import 'package:flint/library/model.dart';
 import 'package:flint/library/providers.dart';
 import 'package:flint/providers/core_failure.dart';
@@ -42,11 +43,10 @@ class CoreFailedCard extends ConsumerWidget {
     final l10n = AppLocalizations.of(context);
     final label = activeCoreLabel(
       running: ref.watch(runningCoreProvider).value,
-      bundledVersions:
-          ref.watch(libraryBundledVersionsProvider).value ?? const {},
       selectedEngine: ref.watch(selectedEngineProvider).value,
     );
     final downloaded = ref.watch(activeLibraryDirsProvider).value?[label];
+    final concord = label == kLibConcord;
     return EventCard(
       kind: EventKind.error,
       title: l10n.homeCoreFailedTitle,
@@ -62,7 +62,15 @@ class CoreFailedCard extends ConsumerWidget {
           onPressed: () =>
               unawaited(ref.read(runControllerProvider).restartCore()),
         ),
-        if (downloaded != null)
+        if (concord)
+          EventAction(
+            label: l10n.setEngineUse(engineName(kLibMihomo)),
+            variant: IskraButtonVariant.text,
+            onPressed: () => unawaited(
+              ref.read(engineSwitchProvider.notifier).use(kLibMihomo),
+            ),
+          )
+        else if (downloaded != null)
           EventAction(
             label: l10n.homeCoreResetBundled,
             variant: IskraButtonVariant.text,
@@ -143,7 +151,8 @@ class _PortTakenReportState extends ConsumerState<_PortTakenReport>
   }
 }
 
-/// A downloaded core that did not load, so another one runs.
+/// A core that did not load, so another one runs: a downloaded version, or
+/// Concord with mihomo in its place.
 class CoreProblemCard extends ConsumerWidget {
   const CoreProblemCard({super.key});
 
@@ -160,7 +169,10 @@ class CoreProblemCard extends ConsumerWidget {
       kind: EventKind.warning,
       title: problem.title,
       text: [
-        '${l10n.libRunning}: ${runningCoreLabel(running, bundled)}',
+        if (running.replaces != null)
+          l10n.setEngineRunsInstead(engineName(running.label))
+        else
+          '${l10n.libRunning}: ${runningCoreVersion(running, bundled)}',
         ?problem.detail,
       ].join('\n'),
       actions: [
@@ -168,7 +180,15 @@ class CoreProblemCard extends ConsumerWidget {
           label: l10n.homeCoreOpen,
           onPressed: () => IskraRoutes.openCoreVersion(context),
         ),
-        if (running.loadFailure != null)
+        if (running.replaces != null)
+          EventAction(
+            label: l10n.setEngineStay(engineName(running.label)),
+            variant: IskraButtonVariant.text,
+            onPressed: () => unawaited(
+              ref.read(libraryControllerProvider.notifier).keepRunning(running),
+            ),
+          )
+        else if (running.loadFailure != null)
           EventAction(
             label: l10n.actionClose,
             variant: IskraButtonVariant.text,

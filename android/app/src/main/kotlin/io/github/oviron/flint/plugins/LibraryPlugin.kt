@@ -37,6 +37,7 @@ private object LibraryMethod {
     const val RUNNING_CORE = "runningCore"
     const val SELECTED_ENGINE = "selectedEngine"
     const val SET_SELECTED_ENGINE = "setSelectedEngine"
+    const val PINNED_CONCORD = "pinnedConcord"
 }
 
 class LibraryPlugin : FlutterPlugin, MethodChannel.MethodCallHandler {
@@ -66,6 +67,14 @@ class LibraryPlugin : FlutterPlugin, MethodChannel.MethodCallHandler {
             )
 
             LibraryMethod.BUNDLED_VERSIONS -> result.success(bundledVersions())
+
+            LibraryMethod.PINNED_CONCORD -> result.success(
+                mapOf(
+                    "version" to BuildConfig.CONCORD_VERSION,
+                    "sha256" to BuildConfig.CONCORD_SHA256,
+                    "sizeBytes" to BuildConfig.CONCORD_AAR_BYTES,
+                )
+            )
 
             LibraryMethod.DEVICE_ABI ->
                 result.success(Build.SUPPORTED_ABIS.firstOrNull() ?: "")
@@ -105,10 +114,8 @@ class LibraryPlugin : FlutterPlugin, MethodChannel.MethodCallHandler {
             }
 
             LibraryMethod.SELECTED_ENGINE -> scope.launch {
-                val engine = ActiveLibs.selectedEngine(
-                    applicationContext,
-                    ActiveLibs.defaultEngineForPackage(applicationContext.packageName),
-                )
+                val engine =
+                    ActiveLibs.selectedEngine(applicationContext, ActiveLibs.defaultEngine(applicationContext))
                 withContext(Dispatchers.Main) { result.success(engine) }
             }
 
@@ -140,6 +147,7 @@ class LibraryPlugin : FlutterPlugin, MethodChannel.MethodCallHandler {
         val sha = call.argument<String>("sha256")!!
         val label = call.argument<String>("label")!!
         val version = call.argument<String>("version")!!
+        val bridgeAbi = call.argument<Int>("bridgeAbi")!!
         scope.launch {
             try {
                 val abi = Build.SUPPORTED_ABIS.firstOrNull() ?: error("no supported ABI")
@@ -152,6 +160,7 @@ class LibraryPlugin : FlutterPlugin, MethodChannel.MethodCallHandler {
                         expectedSha256 = sha,
                         abi = abi,
                         requiredSo = requiredSo,
+                        bridgeAbi = bridgeAbi,
                         dirName = "$label-v$version",
                         version = version,
                         sig = File(sigPath),

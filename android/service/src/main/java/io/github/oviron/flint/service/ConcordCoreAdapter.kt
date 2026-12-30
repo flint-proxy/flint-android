@@ -158,7 +158,7 @@ class ConcordCoreAdapter(
             }
             val applyError = ConcordActionMapper.extractRpcError(applyResp)
             if (applyError == null) {
-                logApplyWarnings(applyResp)
+                ConcordWarnings.log(applyResp)
                 if (gen != null) advanceAppliedGeneration(gen)
             }
             callback(applyError.orEmpty())
@@ -323,7 +323,7 @@ class ConcordCoreAdapter(
             val raw = client.sendRpcSync(request)
                 ?: return@execute callback(ConcordActionMapper.actionError(id, method, "${request.rpcMethod} timed out"))
             if (ConcordActionMapper.extractRpcError(raw) == null) {
-                if (method == "setupConfig") logApplyWarnings(raw)
+                if (method == "setupConfig") ConcordWarnings.log(raw)
                 if (gen != null) advanceAppliedGeneration(gen)
             }
             callback(ConcordActionMapper.fromJsonRpcResponse(request, raw))
@@ -370,22 +370,18 @@ class ConcordCoreAdapter(
         return if (home.isNotEmpty()) "$home/config.yaml" else ""
     }
 
-    private fun logApplyWarnings(rawRpcResponse: String) {
-        val warnings = parseObject(rawRpcResponse)
-            ?.get("result")?.takeIf { it.isJsonObject }?.asJsonObject
-            ?.get("warnings")?.takeIf { it.isJsonArray }?.asJsonArray
-            ?: return
-        if (warnings.size() == 0) return
-        // Do not print raw warning messages: fields such as ss-config/vmess-config can include URLs with secrets.
-        val summary = warnings.take(MAX_LOGGED_WARNINGS).joinToString(", ") { el ->
-            val obj = el.takeIf { it.isJsonObject }?.asJsonObject
-            val kind = obj?.get("kind")?.takeIf { it.isJsonPrimitive }?.asString
-            val key = obj?.get("key")?.takeIf { it.isJsonPrimitive }?.asString
-            val path = obj?.get("path")?.takeIf { it.isJsonPrimitive }?.asString
-            listOfNotNull(kind, key, path).filter { it.isNotEmpty() }.joinToString(":").ifEmpty { "warning" }
-        }
-        val suffix = if (warnings.size() > MAX_LOGGED_WARNINGS) ", ..." else ""
-        Logger.w("ConcordAdapter", "config.apply warnings (${warnings.size()}): [$summary$suffix]")
+    // Asked of the core rather than kept from the last apply: the servers of a
+    // proxy provider come after it.
+    override fun skippedNodes(): List<String> {
+        if (!isLoaded() || !initialized) return emptyList()
+        val request = ConcordActionMapper.buildRpc(
+            client.nextId("warnings"),
+            "getWarnings",
+            "core.lastWarnings",
+            JsonObject(),
+        )
+        val answer = client.sendRpcSync(request, WARNINGS_TIMEOUT_SECONDS) ?: return emptyList()
+        return ConcordWarnings.skippedNodes(answer)
     }
 
     private fun handleDelayRun(id: String, rawData: JsonElement?, callback: (String?) -> Unit) {
@@ -689,6 +685,7 @@ class ConcordCoreAdapter(
         private const val PROBE_TIMEOUT_MS = 8_000L
         private const val REJECTED_PROBE_BODY = """{"status":"REJECT"}"""
         private const val JSON_RPC_METHOD_NOT_FOUND = -32601
-        private const val MAX_LOGGED_WARNINGS = 10
+        // The settings wait for it.
+        private const val WARNINGS_TIMEOUT_SECONDS = 2L
     }
 }

@@ -32,6 +32,7 @@ abstract final class LibraryMethod {
   static const runningCore = 'runningCore';
   static const selectedEngine = 'selectedEngine';
   static const setSelectedEngine = 'setSelectedEngine';
+  static const pinnedConcord = 'pinnedConcord';
 }
 
 abstract final class NetworkRulesMethod {

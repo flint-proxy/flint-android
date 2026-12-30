@@ -53,18 +53,22 @@ interface CoreAdapter {
     fun networkChanged() = Unit
     fun forceGc()
     fun getTraffic(): String?
+
+    // Names of the servers the core left out of the config in force because it
+    // cannot run them. A core that refuses such a profile whole has none.
+    fun skippedNodes(): List<String> = emptyList()
 }
 
 val ConcordAdapter: CoreAdapter = ConcordCoreAdapter(JniConcordTransport)
 
 /**
- * Holds the single [CoreAdapter] selected for this process. This canary branch
- * defaults to [ConcordAdapter] with automatic fallback to [MihomoAdapter] if
- * `libconcord.so` fails to load.
+ * Holds the single [CoreAdapter] selected for this process, as [LibraryLoader]
+ * picked it: the engine the person chose, or [MihomoAdapter] when that one does
+ * not load.
  */
 object CoreRegistry {
     @Volatile
-    private var active: CoreAdapter = ConcordAdapter
+    private var active: CoreAdapter = MihomoAdapter
 
     val current: CoreAdapter
         get() = active
@@ -80,6 +84,6 @@ object CoreRegistry {
     }
 
     fun resetForTest() {
-        active = ConcordAdapter
+        active = MihomoAdapter
     }
 }

@@ -31,5 +31,5 @@ In scope:
 - Native JNI / `VpnService` traffic leaks or privilege boundaries
 
 Out of scope:
-- Vulnerabilities in `MetaCubeX/mihomo` core itself (report upstream or to `oviron/libmihomo-android` if specific to the JNI bridge)
+- Vulnerabilities in the `MetaCubeX/mihomo` or `concord-net/concord` cores themselves (report upstream, or to `oviron/libmihomo-android` or `oviron/concord` if specific to our builds)
 - Issues requiring physical root access to an unlocked device

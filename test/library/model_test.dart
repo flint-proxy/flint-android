@@ -144,29 +144,49 @@ void main() {
       expect(rc(null, ['bundled']).label, kLibMihomo);
     });
 
-    test('activeCoreLabel prefers running core, then bundled concord', () {
+    test('activeCoreLabel: what runs, then what was picked, then mihomo', () {
+      const running = RunningCore(selectedDir: null, cores: ['bundled']);
       expect(
-        activeCoreLabel(
-          running: const RunningCore(
-            label: kLibMihomo,
-            selectedDir: null,
-            cores: ['bundled'],
-          ),
-          bundledVersions: {kLibMihomo: '1.0', kLibConcord: '0.1'},
-        ),
+        activeCoreLabel(running: running, selectedEngine: kLibConcord),
         kLibMihomo,
       );
       expect(
-        activeCoreLabel(
-          running: null,
-          bundledVersions: {kLibMihomo: '1.0', kLibConcord: '0.1'},
-        ),
+        activeCoreLabel(running: null, selectedEngine: kLibConcord),
         kLibConcord,
       );
-      expect(
-        activeCoreLabel(running: null, bundledVersions: {kLibMihomo: '1.0'}),
-        kLibMihomo,
-      );
+      expect(activeCoreLabel(running: null), kLibMihomo);
+    });
+
+    test('mihomo in place of a Concord that did not load', () {
+      final running = RunningCore.fromMap({
+        'label': 'mihomo',
+        'selected': null,
+        'cores': ['bundled'],
+        'failed': {'label': 'concord', 'dir': '', 'reason': 'not installed'},
+        'skipped': <String>[],
+      });
+      expect(running.replaces, kLibConcord);
+      expect(running.selectionFailed, isFalse);
+    });
+
+    test('a failed version of the same engine replaces nothing', () {
+      final running = RunningCore.fromMap({
+        'label': 'mihomo',
+        'selected': null,
+        'cores': ['bundled'],
+        'failed': {'label': 'mihomo', 'dir': '/l/mihomo-v1', 'reason': 'x'},
+      });
+      expect(running.replaces, isNull);
+      expect(running.skippedNodes, isEmpty);
+    });
+
+    test('servers left out are named', () {
+      final running = RunningCore.fromMap({
+        'label': 'concord',
+        'cores': ['bundled'],
+        'skipped': ['nl-1', 'de-2'],
+      });
+      expect(running.skippedNodes, ['nl-1', 'de-2']);
     });
 
     test('version comes from the install dir name', () {
@@ -177,7 +197,46 @@ void main() {
     });
   });
 
+  test('the Concord to download is known by its version', () {
+    final release = LibraryRelease.concord(
+      version: '0.1.1-flint.1',
+      sha256: 'ab',
+      sizeBytes: 63,
+      bridgeAbi: 1,
+      deviceAbi: 'arm64-v8a',
+    );
+    expect(
+      release.aarUrl,
+      'https://github.com/oviron/concord/releases/download/v0.1.1-flint.1/'
+      'libconcord-android-v0.1.1-flint.1.aar',
+    );
+    expect(release.sigUrl, '${release.aarUrl}.sig');
+    expect(
+      release.compatibleWith(expectedAbi: 1, deviceAbi: 'arm64-v8a'),
+      isTrue,
+    );
+  });
+
   group('compareLibraryVersions', () {
+    test('a flint build follows the names used before it', () {
+      expect(
+        compareLibraryVersions('0.1.1-flint.1', '0.1.1-oviron.5'),
+        greaterThan(0),
+      );
+      expect(
+        compareLibraryVersions('1.19.36-flint.1', '0.3.23-compat.3'),
+        greaterThan(0),
+      );
+      expect(
+        compareLibraryVersions('1.19.36-flint.2', '1.19.36-flint.10'),
+        lessThan(0),
+      );
+      expect(
+        compareLibraryVersions('0.1.1-flint.9', '0.1.2-flint.1'),
+        lessThan(0),
+      );
+    });
+
     test('orders by the main-line base numerically', () {
       expect(compareLibraryVersions('0.3.18', '0.3.9'), greaterThan(0));
       expect(compareLibraryVersions('0.3.17', '0.3.18-compat.1'), lessThan(0));

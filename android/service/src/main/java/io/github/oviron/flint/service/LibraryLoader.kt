@@ -7,7 +7,10 @@ import java.io.File
 import java.io.IOException
 
 object LibraryLoader {
+    private const val NOT_INSTALLED = "not installed"
+
     private var attempted: Boolean = false
+    private var missing: Boolean = false
 
     // The active dir the core was loaded from; null when it came from the APK.
     @Volatile
@@ -17,16 +20,13 @@ object LibraryLoader {
     @Synchronized
     fun load(context: Context) {
         if (attempted) return
-        val selected = ActiveLibs.selectedEngine(
-            context,
-            ActiveLibs.defaultEngineForPackage(context.packageName),
-        )
+        val selected = ActiveLibs.selectedEngine(context, ActiveLibs.defaultEngine(context))
         val adapter = CoreRegistry.forLabel(selected)
         CoreRegistry.use(adapter)
         if (tryLoad(context, adapter)) return
         // Fall back to Mihomo (respecting its verified ActiveLibs pointer) if Concord fails to load.
         if (adapter === ConcordAdapter) {
-            val concordReason = adapter.loadFailureReason()
+            val concordReason = if (missing) NOT_INSTALLED else adapter.loadFailureReason()
             Logger.e("LibraryLoader", "concord load failed ($concordReason); falling back to mihomo")
             CoreRegistry.use(MihomoAdapter)
             if (tryLoad(context, MihomoAdapter)) return
@@ -44,7 +44,9 @@ object LibraryLoader {
         // as hashed when its signatures checked. One that lost a file (deleted,
         // storage cleared) or changed would otherwise be skipped without a word,
         // or worse, loaded, while the user thinks it is the one they picked.
-        val check = selected?.let { ActiveLibs.check(context, it, adapter.requiredSo) }
+        val check = selected?.let {
+            ActiveLibs.check(context, it, adapter.requiredSo, adapter.expectedBridgeAbi)
+        }
         val rejection = check?.rejection
         if (selected != null && rejection != null) {
             markFailed(context, label, selected, rejection)
@@ -53,6 +55,12 @@ object LibraryLoader {
         val active = selected.takeIf { rejection == null }
         // The folder as checked, links resolved: what was hashed is what loads.
         val folder = check?.folder?.takeIf { active != null }
+        // The stable APK carries no Concord of its own: with none installed there is nothing to try.
+        if (folder == null && !ActiveLibs.isBundled(context, label)) {
+            missing = true
+            if (ActiveLibs.failure(context, label) == null) markFailed(context, label, "", NOT_INSTALLED)
+            return false
+        }
         // Target 37 refuses to System.load a writable .so; installs before that were writable.
         folder?.let { adapter.requiredSo.forEach { so -> File(it, so).setReadOnly() } }
         val dir = folder?.path ?: context.applicationInfo.nativeLibraryDir
@@ -69,10 +77,8 @@ object LibraryLoader {
         // a bad .so into this process; retrying bundled in-process can't recover it (the
         // linker caches by soname). Clear the pointer so the next launch loads bundled
         // cleanly. attempted stays false so a transient bundled failure can still retry.
-        if (active != null) {
-            markFailed(context, label, active, adapter.loadFailureReason())
-            Logger.e("LibraryLoader", "active $label dir failed to load; pointer cleared")
-        }
+        markFailed(context, label, active.orEmpty(), adapter.loadFailureReason())
+        Logger.e("LibraryLoader", "$label failed to load from $dir")
         return false
     }
 

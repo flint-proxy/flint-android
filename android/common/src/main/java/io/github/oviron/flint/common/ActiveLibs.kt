@@ -45,11 +45,11 @@ object ActiveLibs {
         of(context).dirFor(label, requiredSo)
 
     // Whether [dir] may be loaded: the folder to load from, or why not.
-    fun check(context: Context, dir: String, requiredSo: List<String>): ActiveLibsFile.Check =
-        of(context).check(dir, requiredSo)
+    fun check(context: Context, dir: String, requiredSo: List<String>, bridgeAbi: Int): ActiveLibsFile.Check =
+        of(context).check(dir, requiredSo, bridgeAbi)
 
-    fun recordVerified(context: Context, dir: File, requiredSo: List<String>, filesIn: File) =
-        of(context).recordVerified(dir, requiredSo, filesIn)
+    fun recordVerified(context: Context, dir: File, requiredSo: List<String>, filesIn: File, bridgeAbi: Int) =
+        of(context).recordVerified(dir, requiredSo, filesIn, bridgeAbi)
 
     fun installed(context: Context): List<File> = of(context).installed()
 
@@ -71,11 +71,19 @@ object ActiveLibs {
 
     fun running(context: Context): RunningCore? = of(context).running()
 
-    fun defaultEngineForPackage(packageName: String): String =
-        if (packageName.endsWith(".canary") || packageName.endsWith(".dev")) CONCORD else MIHOMO
+    // The engine until the person picks one: canary and dev try the Concord they carry.
+    fun defaultEngine(context: Context): String {
+        val tries = context.packageName.endsWith(".canary") || context.packageName.endsWith(".dev")
+        return if (tries && isBundled(context, CONCORD)) CONCORD else MIHOMO
+    }
+
+    // Whether the APK carries the core; the stable one leaves Concord to a download.
+    fun isBundled(context: Context, label: String): Boolean =
+        requiredSoFor(label).all { File(context.applicationInfo.nativeLibraryDir, it).isFile }
 }
 
-// A selection that :remote could not load: which, why, and when (epoch ms).
+// A selection that :remote could not load: which ("" for a core with no folder
+// of its own), why, and when (epoch ms).
 data class LoadFailure(val dir: String, val reason: String, val at: Long)
 
 // The core :remote loaded last: [dir] is a downloaded core's folder, null for the APK's own copy.
@@ -144,9 +152,15 @@ class ActiveLibsFile(private val filesDir: File) {
     // Whether [dir] may be loaded: the folder to load from, resolved, or why not.
     data class Check(val folder: File?, val rejection: String?)
 
-    fun check(dir: String, requiredSo: List<String>): Check {
+    fun check(dir: String, requiredSo: List<String>, bridgeAbi: Int? = null): Check {
         val folder = installedFolder(dir) ?: return Check(null, "not a core Flint installed")
         val hashes = recorded(folder) ?: return Check(null, "not checked at install; install it again")
+        // An app update may speak another bridge than the core it finds installed.
+        // Cores installed by older versions have no record of theirs.
+        val installedAbi = hashes[BRIDGE_ABI]?.toIntOrNull()
+        if (bridgeAbi != null && installedAbi != null && installedAbi != bridgeAbi) {
+            return Check(null, "made for another version of Flint")
+        }
         val rejection = requiredSo.firstNotNullOfOrNull { fileRejection(File(folder, it), hashes[it]) }
         return Check(folder.takeIf { rejection == null }, rejection)
     }
@@ -169,9 +183,12 @@ class ActiveLibsFile(private val filesDir: File) {
     // with the files as they are now in [filesIn]: the installer records them
     // while they are still unpacked apart, before it moves them to [dir], so
     // [dir] never exists without its record. Records of folders since deleted go.
-    fun recordVerified(dir: File, requiredSo: List<String>, filesIn: File = dir) {
+    fun recordVerified(dir: File, requiredSo: List<String>, filesIn: File = dir, bridgeAbi: Int? = null) {
         val folder = installedFolder(dir.path) ?: throw IOException("${dir.path} is outside ${root.path}")
-        val hashes = JsonObject().apply { requiredSo.forEach { addProperty(it, sha256(File(filesIn, it))) } }
+        val hashes = JsonObject().apply {
+            requiredSo.forEach { addProperty(it, sha256(File(filesIn, it))) }
+            bridgeAbi?.let { addProperty(BRIDGE_ABI, it) }
+        }
         update { json ->
             val verified = json.getAsJsonObject(VERIFIED)?.deepCopy() ?: JsonObject()
             verified.keySet().filterNot { File(it).isDirectory }.forEach(verified::remove)
@@ -294,6 +311,7 @@ class ActiveLibsFile(private val filesDir: File) {
     private companion object {
         const val LIBS_DIR = "libs"
         const val VERIFIED = "verified"
+        const val BRIDGE_ABI = "bridgeAbi"
         const val SELECTED_ENGINE = "selectedEngine"
         const val RUNNING = "running"
         const val LOCK_FILE = "active-libs.lock"

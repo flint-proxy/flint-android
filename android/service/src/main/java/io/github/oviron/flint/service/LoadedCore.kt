@@ -12,7 +12,8 @@ import java.io.File
 object LoadedCore {
     // {"selected": dir the loader used or null for the APK copy,
     //  "cores": "selected" | "bundled" | other dir, per mapped core .so,
-    //  "failed": {"dir", "reason", "at"} of a selection that failed to load, or null}
+    //  "failed": {"label", "dir", "reason", "at"} of a selection that failed to load, or null,
+    //  "skipped": names of the servers the core left out of the config in force}
     fun describe(context: Context): String {
         val adapter = CoreRegistry.current
         val selected = LibraryLoader.loadedFrom
@@ -26,13 +27,19 @@ object LoadedCore {
             .put("selected", selected ?: JSONObject.NULL)
             .put("cores", JSONArray(cores))
             .put("failed", failed(context, adapter.label) ?: JSONObject.NULL)
+            .put("skipped", JSONArray(adapter.skippedNodes()))
             .toString()
     }
 
-    private fun failed(context: Context, label: String): JSONObject? =
-        ActiveLibs.failure(context, label)?.let {
-            JSONObject().put("dir", it.dir).put("reason", it.reason).put("at", it.at)
+    // The failure of the engine picked comes first: another one runs in its place.
+    private fun failed(context: Context, running: String): JSONObject? {
+        val picked = ActiveLibs.selectedEngine(context, ActiveLibs.defaultEngine(context))
+        return listOf(picked, running).distinct().firstNotNullOfOrNull { label ->
+            ActiveLibs.failure(context, label)?.let {
+                JSONObject().put("label", label).put("dir", it.dir).put("reason", it.reason).put("at", it.at)
+            }
         }
+    }
 
     internal fun mappedCoreDirs(coreSoName: String, mapsFile: File = File("/proc/self/maps")): List<String> =
         runCatching {

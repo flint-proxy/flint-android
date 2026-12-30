@@ -2,6 +2,23 @@
 
 Stable releases of Flint (`io.github.oviron.flint`). Canary builds (`canary-<N>`) are not listed here: each carries its source commit in its own release notes.
 
+## [Unreleased]
+
+### New
+
+- **Two cores to choose from:** Settings → Advanced → Core now offers mihomo, built in and the default, and Concord, a young core written in Rust that takes less memory. Flint downloads Concord when you pick it, checks its signatures and switches; your profiles stay as they are. The way back is the same button on the mihomo card.
+- **Nothing breaks silently:** if Concord does not start, Flint runs mihomo and says so on Home. Servers with settings Concord does not support are skipped and named on its card.
+
+### Changed
+
+- **Built-in core:** `libmihomo-android v1.19.36-flint.1`, mihomo v1.19.36 with our fixes. Both cores are now numbered as `<upstream version>-flint.<build>`.
+- **One build of mihomo:** the separate main-line and `full` builds are no longer offered. A build downloaded before stays installed and in use until you go back to the built-in one in Core version. `full` was the only one with Finalmask, Mux.Cool, XDRIVE and MASQUE over Xray.
+
+### Fixed
+
+- **Dead server with little traffic:** `fallback`, `url-test` and `load-balance` groups leave a server that stopped answering after two timed-out connections. With little traffic they could stay on it for minutes, until the next scheduled check.
+- **url-test:** a group no longer picks a dead first server while the others have not been measured yet.
+
 ## v1.0.4 - 2026-12-27
 
 ### Fixed

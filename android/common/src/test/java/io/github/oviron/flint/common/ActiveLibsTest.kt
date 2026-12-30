@@ -183,6 +183,21 @@ class ActiveLibsTest {
             }
         }
     }
+
+    @Test
+    fun aCoreOfAnotherBridgeIsRefusedAfterAnAppUpdate() {
+        val dir = core(File(libs.root, "concord-v1")).also { libs.recordVerified(it, so, bridgeAbi = 1) }
+
+        assertNull(libs.check(dir.path, so, bridgeAbi = 1).rejection)
+        assertEquals("made for another version of Flint", libs.check(dir.path, so, bridgeAbi = 2).rejection)
+    }
+
+    @Test
+    fun aCoreInstalledBeforeBridgesWereRecordedStillLoads() {
+        val dir = core(File(libs.root, "mihomo-v1")).also { libs.recordVerified(it, so) }
+
+        assertNull(libs.check(dir.path, so, bridgeAbi = 4).rejection)
+    }
 }
 
 // Writes failure records under its own labels, as :remote's markFailed does.

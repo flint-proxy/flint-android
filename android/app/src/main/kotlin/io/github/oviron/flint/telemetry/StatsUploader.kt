@@ -45,10 +45,7 @@ object StatsUploader {
     // The core :remote loaded last, or the selected one before it loaded any.
     private fun engine(context: Context): TelemetryStats.Engine {
         val running = ActiveLibs.running(context)
-        val label = running?.label ?: ActiveLibs.selectedEngine(
-            context,
-            ActiveLibs.defaultEngineForPackage(context.packageName),
-        )
+        val label = running?.label ?: ActiveLibs.selectedEngine(context, ActiveLibs.defaultEngine(context))
         val bundled =
             if (label == ActiveLibs.CONCORD) BuildConfig.BUNDLED_CONCORD_VERSION else BuildConfig.BUNDLED_MIHOMO_VERSION
         return TelemetryStats.Engine(label, running?.downloadedVersion ?: bundled)

@@ -6,6 +6,7 @@ import 'package:flint/library/model.dart';
 import 'package:flint/library/releases_client.dart';
 import 'package:flint/library/swap.dart';
 import 'package:flint/providers/providers.dart';
+import 'package:dio/dio.dart' show CancelToken;
 import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:path_provider/path_provider.dart';
@@ -30,12 +31,22 @@ final selectedEngineProvider = FutureProvider<String>(
 /// core when connected, otherwise the selected engine when available.
 String activeCoreLabel({
   required RunningCore? running,
-  required Map<String, String> bundledVersions,
   String? selectedEngine,
-}) =>
-    running?.label ??
-    selectedEngine ??
-    (bundledVersions.containsKey(kLibConcord) ? kLibConcord : kLibMihomo);
+}) => running?.label ?? selectedEngine ?? kLibMihomo;
+
+/// The Concord this app offers to download; null in a build made without one.
+final concordReleaseProvider = FutureProvider<LibraryRelease?>((ref) async {
+  final pinned = await LibraryPlugin.instance.pinnedConcord();
+  final abi = (await ref.watch(libraryExpectedAbiProvider.future))[kLibConcord];
+  if (pinned.version.isEmpty || abi == null) return null;
+  return LibraryRelease.concord(
+    version: pinned.version,
+    sha256: pinned.sha256,
+    sizeBytes: pinned.sizeBytes,
+    bridgeAbi: abi,
+    deviceAbi: await ref.watch(libraryDeviceAbiProvider.future),
+  );
+});
 
 final installedLibrariesProvider = FutureProvider<List<InstalledLibrary>>(
   (ref) => LibraryPlugin.instance.listInstalled(),
@@ -73,21 +84,39 @@ class LibraryController extends Notifier<void> {
   @override
   void build() {}
 
-  Future<void> downloadAndInstall(LibraryRelease rel) {
+  Future<void> downloadAndInstall(
+    LibraryRelease rel, {
+    void Function(int received, int total)? onProgress,
+    CancelToken? cancelToken,
+  }) {
     final key = '${rel.label}-v${rel.version}';
     // Held until the cleanup of [fetchAndInstall] is over. The callback
     // must not return the removed future: whenComplete would wait for it.
-    return _installs[key] ??= fetchAndInstall(rel).whenComplete(() {
-      _installs.remove(key);
-    });
+    return _installs[key] ??=
+        fetchAndInstall(
+          rel,
+          onProgress: onProgress,
+          cancelToken: cancelToken,
+        ).whenComplete(() {
+          _installs.remove(key);
+        });
   }
 
   /// Downloads [rel], installs it and clears its temporary files.
   @visibleForTesting
-  Future<void> fetchAndInstall(LibraryRelease rel) async {
+  Future<void> fetchAndInstall(
+    LibraryRelease rel, {
+    void Function(int received, int total)? onProgress,
+    CancelToken? cancelToken,
+  }) async {
     final tmp = (await getTemporaryDirectory()).path;
     try {
-      final files = await ReleasesClient().download(rel, tmp);
+      final files = await ReleasesClient().download(
+        rel,
+        tmp,
+        onProgress: onProgress,
+        cancelToken: cancelToken,
+      );
       await LibraryPlugin.instance.installFromAar(
         aarPath: files.aar,
         ascPath: files.asc,
@@ -95,6 +124,7 @@ class LibraryController extends Notifier<void> {
         sha256: rel.sha256,
         label: rel.label,
         version: rel.version,
+        bridgeAbi: rel.bridgeAbi,
       );
     } finally {
       await ReleasesClient.discard(rel, tmp);
@@ -138,31 +168,58 @@ class LibraryController extends Notifier<void> {
     ref.invalidate(runningCoreProvider);
   }
 
+  /// Makes the engine that runs in place of the picked one the picked one.
+  Future<void> keepRunning(RunningCore running) async {
+    await LibraryPlugin.instance.setSelectedEngine(running.label);
+    if (running.replaces case final failed?) {
+      await LibraryPlugin.instance.clearLoadFailure(failed);
+    }
+    ref.invalidate(selectedEngineProvider);
+    ref.invalidate(runningCoreProvider);
+  }
+
   Future<void> dismissLoadFailure(String label) async {
     await LibraryPlugin.instance.clearLoadFailure(label);
     ref.invalidate(runningCoreProvider);
   }
 
   Future<void> delete(InstalledLibrary lib) async {
+    // Still the pick of an engine that is not in use.
+    final active = await LibraryPlugin.instance.activeDirs();
+    if (active[lib.label] == lib.dir) {
+      await LibraryPlugin.instance.clearActive(lib.label);
+      ref.invalidate(activeLibraryDirsProvider);
+    }
     await LibraryPlugin.instance.deleteInstalled(lib.dir);
     ref.invalidate(installedLibrariesProvider);
   }
 
+  /// Runs [label] from now on: the picked download, or the APK's own copy.
+  /// When it does not load, the engine picked before stays picked, which
+  /// :remote runs already, and the reason is thrown.
   Future<void> switchEngine(String label, {required bool wasRunning}) async {
-    await LibraryPlugin.instance.setSelectedEngine(label);
+    final plugin = LibraryPlugin.instance;
+    final before = await plugin.selectedEngine();
+    await plugin.clearLoadFailure(label);
+    await plugin.setSelectedEngine(label);
     try {
       await recycleRemote(
         wasRunning: wasRunning,
         recycle: ref.read(runControllerProvider).coreRecycle,
       );
+      ref.invalidate(runningCoreProvider);
+      final running = await ref.read(runningCoreProvider.future);
+      if (running != null && running.label != label) {
+        final reason = running.loadFailure?.reason ?? '';
+        await plugin.setSelectedEngine(before);
+        await plugin.clearLoadFailure(label);
+        ref.invalidate(runningCoreProvider);
+        throw EngineDidNotStart(label, reason);
+      }
     } finally {
       ref.invalidate(selectedEngineProvider);
       ref.invalidate(activeLibraryDirsProvider);
-      ref.invalidate(runningCoreProvider);
-    }
-    final running = await ref.read(runningCoreProvider.future);
-    if (running != null && running.label != label) {
-      throw StateError('Requested $label, but :remote loaded ${running.label}');
+      ref.invalidate(installedLibrariesProvider);
     }
   }
 }

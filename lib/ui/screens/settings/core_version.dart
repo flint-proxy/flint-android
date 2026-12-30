@@ -7,17 +7,19 @@ import 'package:flint/ui/iskra/iskra.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import 'engine_cards.dart';
 import 'widgets.dart';
 
-/// Which core :remote really runs; the selection alone does not say it.
-String runningCoreLabel(RunningCore running, String? bundled) =>
+/// Which version of its core :remote really runs; the selection alone does not
+/// say it.
+String runningCoreVersion(RunningCore running, String? bundled) =>
     switch (running.source) {
       RunningCoreSource.selected => libVersionFromDir(
         running.selectedDir ?? '',
       ),
       RunningCoreSource.bundled =>
         bundled != null && bundled.isNotEmpty
-            ? '${appLocalizations.libBundledShort} · v$bundled'
+            ? 'v$bundled'
             : appLocalizations.libBundled,
       RunningCoreSource.unknown => appLocalizations.libRunningUnknown,
     };
@@ -25,6 +27,13 @@ String runningCoreLabel(RunningCore running, String? bundled) =>
 /// Why the selected core is not the one running, plus when and why it failed
 /// to load (time first: the reason can be long); null when nothing is wrong.
 ({String title, String? detail})? runningCoreProblem(RunningCore running) {
+  if (running.replaces case final picked?) {
+    final failure = running.loadFailure!;
+    return (
+      title: appLocalizations.setEngineDidNotStart(engineName(picked)),
+      detail: [?failure.at?.lastUpdateTimeDesc, failure.reason].join(' · '),
+    );
+  }
   if (running.selectionFailed) {
     return (
       title: appLocalizations.libNotAttached(
@@ -41,7 +50,7 @@ String runningCoreLabel(RunningCore running, String? bundled) =>
   );
 }
 
-/// "v0.3.14-compat.2 · running", or the version that will run.
+/// "mihomo v1.19.36-flint.1 · running", or the version that will run.
 String coreVersionSummary(BuildContext context, WidgetRef ref) {
   final l = AppLocalizations.of(context);
   final running = ref.watch(runningCoreProvider).value;
@@ -49,17 +58,16 @@ String coreVersionSummary(BuildContext context, WidgetRef ref) {
       ref.watch(libraryBundledVersionsProvider).value ?? const {};
   final label = activeCoreLabel(
     running: running,
-    bundledVersions: bundledMap,
     selectedEngine: ref.watch(selectedEngineProvider).value,
   );
-  final bundled = bundledMap[label];
+  final name = engineName(label);
   if (running != null) {
-    return l.setCoreRunningSummary(runningCoreLabel(running, bundled));
+    return l.setCoreRunningSummary(
+      '$name ${runningCoreVersion(running, bundledMap[label])}',
+    );
   }
-  final active =
-      (ref.watch(activeLibraryDirsProvider).value ?? const {})[label];
-  if (active != null) return libVersionFromDir(active);
-  return bundled == null || bundled.isEmpty ? l.libBundled : 'v$bundled';
+  final version = engineVersion(ref, label);
+  return version == null ? name : '$name v$version';
 }
 
 /// The core: what runs, what is installed, what can be downloaded, and the
@@ -128,12 +136,8 @@ class _CoreVersionViewState extends ConsumerState<CoreVersionView> {
     final selectedEngine = ref.watch(selectedEngineProvider).value;
     final label = activeCoreLabel(
       running: running,
-      bundledVersions: bundledMap,
       selectedEngine: selectedEngine,
     );
-    final hasBothEngines =
-        bundledMap.containsKey(kLibConcord) &&
-        bundledMap.containsKey(kLibMihomo);
     final expected = ref.watch(libraryExpectedAbiProvider).value ?? const {};
     final deviceAbi = ref.watch(libraryDeviceAbiProvider).value ?? '';
     final active =
@@ -146,12 +150,11 @@ class _CoreVersionViewState extends ConsumerState<CoreVersionView> {
     final problem = running == null ? null : runningCoreProblem(running);
     final installedVersions = installed.map((e) => e.version).toSet();
     final busy = _busy.isNotEmpty;
-    final bundledLabel = bundled == null || bundled.isEmpty
-        ? l.libBundled
-        : 'v$bundled';
+    final carried = bundled != null && bundled.isNotEmpty;
+    final bundledLabel = carried ? 'v$bundled' : l.setEngineNotInstalled;
     return SettingsPage(
-      title: l.setCoreVersion,
-      onReset: active == null
+      title: l.setEngineVersions(engineName(label)),
+      onReset: active == null || !carried
           ? null
           : () => _resetToBundled(label, confirm: false),
       resetText: l.setCoreRestoreBundledDesc,
@@ -163,39 +166,6 @@ class _CoreVersionViewState extends ConsumerState<CoreVersionView> {
         ),
       ],
       children: [
-        if (hasBothEngines) ...[
-          IskraCard(
-            padding: const EdgeInsets.all(IskraSpace.card),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text('Engine', style: IskraType.label.copyWith(color: t.text2)),
-                const SizedBox(height: IskraSpace.s2),
-                IskraSegmented<String>(
-                  segments: const [
-                    IskraSegment(value: kLibConcord, label: 'Concord'),
-                    IskraSegment(value: kLibMihomo, label: 'Mihomo'),
-                  ],
-                  value: selectedEngine ?? label,
-                  onChanged: busy
-                      ? null
-                      : (next) {
-                          if (next == (selectedEngine ?? label)) return;
-                          _guard('engine-$next', () async {
-                            if (!await _confirmSwitch()) return;
-                            if (!mounted) return;
-                            await _controller.switchEngine(
-                              next,
-                              wasRunning: ref.read(isStartProvider),
-                            );
-                          });
-                        },
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(height: IskraSpace.s3),
-        ],
         IskraCard(
           padding: const EdgeInsets.all(IskraSpace.card),
           child: Column(
@@ -233,7 +203,7 @@ class _CoreVersionViewState extends ConsumerState<CoreVersionView> {
               const SizedBox(height: IskraSpace.s3),
               Text(
                 running != null
-                    ? runningCoreLabel(running, bundled)
+                    ? runningCoreVersion(running, bundled)
                     : active != null
                     ? libVersionFromDir(active)
                     : bundledLabel,
@@ -256,17 +226,18 @@ class _CoreVersionViewState extends ConsumerState<CoreVersionView> {
         SectionHeader(l.setSectionInstalled),
         IskraCardList(
           children: [
-            IskraRow(
-              icon: IskraIcons.chip,
-              title: bundledLabel,
-              subtitle: l.libBundledShort,
-              selected: active == null,
-              trailing: active == null
-                  ? IskraTrailing.widget(
-                      IskraBadge(l.libInUse, tone: IskraTone.accent),
-                    )
-                  : null,
-            ),
+            if (carried)
+              IskraRow(
+                icon: IskraIcons.chip,
+                title: bundledLabel,
+                subtitle: l.libBundledShort,
+                selected: active == null,
+                trailing: active == null
+                    ? IskraTrailing.widget(
+                        IskraBadge(l.libInUse, tone: IskraTone.accent),
+                      )
+                    : null,
+              ),
             for (final lib in installed)
               IskraRow(
                 icon: IskraIcons.download,
@@ -352,20 +323,22 @@ class _CoreVersionViewState extends ConsumerState<CoreVersionView> {
                   ],
                 ),
         ),
-        SectionHeader(l.setSectionCoreTrouble),
-        IskraCardList(
-          children: [
-            IskraRow(
-              icon: IskraIcons.undo,
-              title: l.setCoreRestoreBundled,
-              subtitle: active == null
-                  ? l.setCoreAlreadyBundled
-                  : l.setCoreRestoreBundledDesc,
-              enabled: active != null && !busy,
-              onTap: () => _resetToBundled(label),
-            ),
-          ],
-        ),
+        if (carried) ...[
+          SectionHeader(l.setSectionCoreTrouble),
+          IskraCardList(
+            children: [
+              IskraRow(
+                icon: IskraIcons.undo,
+                title: l.setCoreRestoreBundled,
+                subtitle: active == null
+                    ? l.setCoreAlreadyBundled
+                    : l.setCoreRestoreBundledDesc,
+                enabled: active != null && !busy,
+                onTap: () => _resetToBundled(label),
+              ),
+            ],
+          ),
+        ],
       ],
     );
   }

@@ -1,4 +1,5 @@
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
+import java.security.MessageDigest
 import java.util.Properties
 
 plugins {
@@ -26,6 +27,11 @@ val isRelease =
 // release key. Without that key it fails instead of falling back to `.dev`.
 val isCanary = providers.gradleProperty("flintChannel").orNull == "canary"
 
+// The stable app downloads Concord when the person picks it; canary and dev carry
+// it. `-PflintConcord=download` builds a dev app that downloads it too.
+val bundlesConcord =
+    (isCanary || !isRelease) && providers.gradleProperty("flintConcord").orNull != "download"
+
 // A telemetry endpoint property; quotes and backslashes would break BuildConfig.
 fun telemetryProperty(name: String): String {
     val value = providers.gradleProperty(name).orNull.orEmpty().trim()
@@ -47,15 +53,23 @@ fun MutableMap<String, Any>.channelLook(label: String, suffix: String = "") {
     this["appIconPirateRound"] = "@mipmap/ic_launcher_pirate${s}_round"
 }
 
-// Bundled wrapper version read from the pinned .aar filename (the single source of
+// Wrapper version read from the pinned .aar filename (the single source of
 // truth, per setup.dart). Surfaced to the in-app version picker so the user can tell
 // the bundled core from an available update. Empty string when no .aar is present.
-fun aarBundledVersion(dirPath: String, prefix: String): String {
-    val aar = file(dirPath).listFiles()
-        ?.firstOrNull { it.name.startsWith(prefix) && it.name.endsWith(".aar") }
-    return aar?.name?.removePrefix(prefix)?.removeSuffix(".aar") ?: ""
-}
+fun pinnedAar(prefix: String): File? = file("../core/libs").listFiles()
+    ?.firstOrNull { it.name.startsWith(prefix) && it.name.endsWith(".aar") }
 
+fun aarVersion(prefix: String): String =
+    pinnedAar(prefix)?.name?.removePrefix(prefix)?.removeSuffix(".aar") ?: ""
+
+// setup.dart has checked the file against its pin, so what the app downloads
+// later is held to the same bytes.
+fun sha256(file: File): String = file.inputStream().use { input ->
+    val digest = MessageDigest.getInstance("SHA-256")
+    val buffer = ByteArray(1 shl 20)
+    generateSequence { input.read(buffer).takeIf { it >= 0 } }.forEach { digest.update(buffer, 0, it) }
+    digest.digest().joinToString("") { "%02x".format(it) }
+}
 
 android {
     namespace = "io.github.oviron.flint"
@@ -80,12 +94,17 @@ android {
         manifestPlaceholders.channelLook("Flint")
         buildConfigField(
             "String", "BUNDLED_MIHOMO_VERSION",
-            "\"${aarBundledVersion("../core/libs", "libmihomo-android-v")}\"",
+            "\"${aarVersion("libmihomo-android-v")}\"",
         )
         buildConfigField(
             "String", "BUNDLED_CONCORD_VERSION",
-            "\"${aarBundledVersion("../core/libs", "libconcord-android-v")}\"",
+            "\"${if (bundlesConcord) aarVersion("libconcord-android-v") else ""}\"",
         )
+        // The Concord this app was built and tested with, bundled or not.
+        val concordAar = pinnedAar("libconcord-android-v")
+        buildConfigField("String", "CONCORD_VERSION", "\"${aarVersion("libconcord-android-v")}\"")
+        buildConfigField("String", "CONCORD_SHA256", "\"${concordAar?.let(::sha256).orEmpty()}\"")
+        buildConfigField("long", "CONCORD_AAR_BYTES", "${concordAar?.length() ?: 0}L")
         // Telemetry endpoints built in (defaults in gradle.properties, -P to
         // override, empty to build without), and the build day: built-in
         // endpoints are used for 180 days after it (telemetry/Telemetry.kt).
@@ -113,6 +132,7 @@ android {
             // the running core is told apart by its folder (LoadedCore), which
             // .so files kept inside the APK would not have.
             useLegacyPackaging = true
+            if (!bundlesConcord) excludes += "**/libconcord*.so"
         }
         resources {
             // BouncyCastle's X.509 path reviewer messages: AarVerifier never reaches them.

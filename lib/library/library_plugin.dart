@@ -36,6 +36,22 @@ class LibraryPlugin {
     return m.map((k, v) => MapEntry(k, '$v'));
   }
 
+  /// The Concord release this app was built with; its version is empty in a
+  /// build made without one.
+  Future<({String version, String sha256, int sizeBytes})>
+  pinnedConcord() async {
+    final m =
+        await _channel.invokeMapMethod<String, dynamic>(
+          LibraryMethod.pinnedConcord,
+        ) ??
+        const {};
+    return (
+      version: '${m['version'] ?? ''}',
+      sha256: '${m['sha256'] ?? ''}',
+      sizeBytes: (m['sizeBytes'] as num?)?.toInt() ?? 0,
+    );
+  }
+
   Future<List<InstalledLibrary>> listInstalled() async {
     final list =
         await _channel.invokeListMethod<dynamic>(LibraryMethod.listInstalled) ??
@@ -65,6 +81,7 @@ class LibraryPlugin {
     required String sha256,
     required String label,
     required String version,
+    required int bridgeAbi,
   }) async {
     final dir = await _channel
         .invokeMethod<String>(LibraryMethod.installFromAar, {
@@ -74,6 +91,7 @@ class LibraryPlugin {
           'sha256': sha256,
           'label': label,
           'version': version,
+          'bridgeAbi': bridgeAbi,
         });
     if (dir == null) throw StateError('installFromAar returned null');
     return dir;

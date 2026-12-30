@@ -49,7 +49,7 @@ body:
     id: core
     attributes:
       label: Core build
-      description: The core build in use (compat, upstream or full), if you swapped it in Settings.
+      description: The core in use (mihomo or Concord) and its version, from Settings → Advanced → Core.
   - type: dropdown
     id: profile-type
     attributes:
