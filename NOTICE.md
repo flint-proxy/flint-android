@@ -8,7 +8,7 @@ Flint for Android is released under the GNU General Public License v3.0
 Flint for Android is originally based on
 [chen08209/FlClash](https://github.com/chen08209/FlClash) (GPL-3.0) and has
 been developed independently since May 2026. The routing rule presets in
-`lib/services/routing_rule_presets.dart` are adapted from it.
+`lib/profile_routing/routing_rule_presets.dart` are adapted from it.
 
 ## Native core
 
