@@ -105,6 +105,10 @@ enum WishSource {
 
   /// A start that did not run, on behalf of the wish it carried out.
   failure,
+
+  /// The core's process is replaced: off until the new one is up, which the
+  /// app asks for next.
+  coreChange,
 }
 
 /// Whether what runs should run: the last word, by [seq], whatever order

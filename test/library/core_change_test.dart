@@ -282,6 +282,15 @@ void main() {
         await failure(
           _mihomo,
           running,
+          wished: (lane) => lane.want(false, source: WishSource.coreChange),
+        ),
+        isNotNull,
+        reason: 'the restart never came to its start',
+      );
+      expect(
+        await failure(
+          _mihomo,
+          running,
           wished: (lane) => lane
             ..want(true)
             ..want(false),

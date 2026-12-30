@@ -57,7 +57,13 @@ class EngineSwitch extends Notifier<EngineSwitchState?> {
   /// Keeps the engine that runs in place of the one picked, as the pick.
   Future<void> stay(RunningCore running) async {
     if (state?.busy ?? false) return;
-    await ref.read(libraryControllerProvider.notifier).keepRunning(running);
+    state = EngineSwitchState(label: running.label, step: EngineStep.switching);
+    try {
+      await ref.read(libraryControllerProvider.notifier).keepRunning(running);
+      state = null;
+    } catch (e) {
+      state = EngineSwitchState(label: running.label, error: e);
+    }
   }
 
   Future<void> _change(String label, Future<CorePick> Function() find) async {

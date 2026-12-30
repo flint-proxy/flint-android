@@ -143,10 +143,8 @@ class LibraryController extends Notifier<void> {
       final reason = await _tryRun(next, wasRunning: wasRunning);
       if (reason == null) return;
       commonPrint.log('$next did not start: $reason');
-      // Its stand-in may be the core before, with the tunnel up.
-      await _pick(before);
       final back =
-          await _failure(before, wasRunning: wasRunning) == null ||
+          await _runsAlready(before, wasRunning: wasRunning) ||
           await _tryRun(before, wasRunning: wasRunning) == null;
       throw CoreDidNotStart(next, reason, restored: back);
     } finally {
@@ -169,6 +167,19 @@ class LibraryController extends Notifier<void> {
     return _failure(pick, wasRunning: wasRunning);
   }
 
+  // Its stand-in may be the core before, with the tunnel up: then only the pick
+  // is written.
+  Future<bool> _runsAlready(CorePick pick, {required bool wasRunning}) async {
+    if (await _failure(pick, wasRunning: wasRunning) != null) return false;
+    try {
+      await _pick(pick);
+      return true;
+    } catch (e) {
+      commonPrint.log('$pick not written: ${errorText(e)}');
+      return false;
+    }
+  }
+
   Future<String?> _failure(CorePick pick, {required bool wasRunning}) async {
     try {
       return await failureOf(pick, wasRunning: wasRunning);
@@ -183,7 +194,14 @@ class LibraryController extends Notifier<void> {
   Future<CorePick> inUse() async {
     if (ref.read(coreStatusProvider) == CoreStatus.connected) {
       final running = await LibraryPlugin.instance.runningCore();
-      if (running != null) return CorePick(running.label, running.selectedDir);
+      // By what is mapped: a selected copy may have loaded and stayed unused.
+      switch (running?.source) {
+        case RunningCoreSource.bundled:
+          return CorePick(running!.label);
+        case RunningCoreSource.selected:
+          return CorePick(running!.label, running.selectedDir);
+        case RunningCoreSource.unknown || null:
+      }
     }
     final label = await LibraryPlugin.instance.selectedEngine();
     return CorePick(label, (await LibraryPlugin.instance.activeDirs())[label]);
