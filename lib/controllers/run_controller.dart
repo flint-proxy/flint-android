@@ -79,6 +79,10 @@ class RunController {
     bool Function()? stands,
   }) {
     _lane.want(on, source: source, request: request, stands: stands);
+    // A stop asked for also ends what a change of core has to bring back.
+    if (!on && (source == WishSource.user || source == WishSource.service)) {
+      unawaited(preferences.setTunnelToResume(false));
+    }
     if (!_startup.isOpen) commonPrint.log('the wish waits for the launch');
     return _startup.after(() => _lane.run(() => _reconcile(const _Turn())));
   }
@@ -97,10 +101,16 @@ class RunController {
   /// network rules may keep the VPN off). The profile is applied first,
   /// whatever the port, and also when nothing starts.
   Future<void> launchRun({required bool on, bool Function()? stands}) {
-    if (on && _lane.wish == null) {
-      _lane.want(true, source: WishSource.launch, stands: stands);
-    }
+    if (on) launchWish(stands: stands);
     return _lane.run(() => _reconcile(const _Turn(applying: true)));
+  }
+
+  /// The launch's wish for a tunnel, unless something was asked for meanwhile.
+  /// Alone when the core did not come up: the change of core that brings one
+  /// back carries it out.
+  void launchWish({bool Function()? stands}) {
+    if (_lane.wish != null) return;
+    _lane.want(true, source: WishSource.launch, stands: stands);
   }
 
   /// Builds the tunnel again for options it takes only when established:
@@ -621,8 +631,9 @@ class RunController {
   /// being a start asked for; with no word, when it went down with the
   /// core's process ([TunnelRun.lostToCrash]); and when it shows as
   /// running. A stop that is the last wish keeps it off.
-  Future<void> restartCore([bool? start]) {
-    if (start == true) _lane.want(true);
+  /// [stands] guards that start as it does a wish ([RunWish.stands]).
+  Future<void> restartCore([bool? start, bool Function()? stands]) {
+    if (start == true) _lane.want(true, stands: stands);
     return _startup.after(() => _lane.run(() => _restartCore(start)));
   }
 
@@ -657,17 +668,30 @@ class RunController {
   /// not run, or a change of core, leaves behind is not a stop anyone asked for.
   bool get wantsOn {
     final wish = _lane.wish;
-    return wish != null &&
-        (wish.on ||
-            wish.source == WishSource.failure ||
-            wish.source == WishSource.coreChange);
+    // Brought up by the service, with nothing asked of the app yet.
+    if (wish == null) return _ref.read(isStartProvider);
+    return wish.on ||
+        wish.source == WishSource.failure ||
+        wish.source == WishSource.coreChange;
   }
 
   /// What a recycle of the core's process has this controller do.
-  CoreRecycle get coreRecycle => (
-    stop: () => want(false, source: WishSource.coreChange),
-    restartCore: restartCore,
-  );
+  CoreRecycle get coreRecycle {
+    // A start by the network rules' leave needs it again.
+    bool Function()? stands;
+    return (
+      // A stop asked for by now, or while the core is replaced, stands.
+      stop: () {
+        final wish = _lane.wish;
+        stands = wish?.stands ?? wish?.failedStands;
+        return want(
+          false,
+          source: wantsOn ? WishSource.coreChange : WishSource.user,
+        );
+      },
+      restartCore: (start) => restartCore(start && wantsOn, stands),
+    );
+  }
 
   /// Brings back a core that is gone (the app back in front): what runs
   /// comes back with it only when it shows as running.

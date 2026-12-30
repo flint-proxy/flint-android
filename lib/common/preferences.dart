@@ -223,6 +223,26 @@ class Preferences {
     return preferences?.getBool('tunnelToResume') ?? false;
   }
 
+  /// The change of core under way (CoreChange), null once it is settled.
+  Future<void> setCoreChange(Map<String, Object?>? change) async {
+    final preferences = await sharedPreferencesCompleter.future;
+    if (change != null) {
+      await preferences?.setString('coreChange', json.encode(change));
+    } else {
+      await preferences?.remove('coreChange');
+    }
+  }
+
+  Future<Object?> getCoreChange() async {
+    final preferences = await sharedPreferencesCompleter.future;
+    final value = preferences?.getString('coreChange');
+    try {
+      return value == null ? null : json.decode(value);
+    } on FormatException {
+      return null;
+    }
+  }
+
   /// Device values the other local build of the app hands over with its data;
   /// group snapshots are keyed by profile ids that come along.
   Future<void> importTransferred(Map<String, Object?> values) async {

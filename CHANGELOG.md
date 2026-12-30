@@ -2,6 +2,12 @@
 
 Stable releases of Flint (`io.github.oviron.flint`). Canary builds (`canary-<N>`) are not listed here: each carries its source commit in its own release notes.
 
+## v1.1.1 - 2026-12-30
+
+### Fixed
+
+- **Change of core cut short:** if Android ends the app while it switches cores and the new core does not start with your profile, the next launch now brings back the core before, with the VPN on. The VPN stayed off until you turned it on.
+
 ## v1.1.0 - 2026-12-30
 
 ### New

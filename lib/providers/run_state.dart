@@ -130,12 +130,17 @@ class RunWish {
   /// does not want), and the word goes back to the wish before it.
   final bool Function()? stands;
 
+  /// Of an off a failed start left behind: the guard that start had, for one
+  /// that tries it again.
+  final bool Function()? failedStands;
+
   const RunWish({
     required this.on,
     required this.seq,
     required this.source,
     this.request,
     this.stands,
+    this.failedStands,
   });
 
   @override
@@ -172,6 +177,7 @@ class StatusQueue extends SerialQueue {
     WishSource source = WishSource.user,
     int? request,
     bool Function()? stands,
+    bool Function()? failedStands,
   }) {
     final wish = RunWish(
       on: on,
@@ -179,6 +185,7 @@ class StatusQueue extends SerialQueue {
       source: source,
       request: request,
       stands: stands,
+      failedStands: failedStands,
     );
     commonPrint.log('$wish');
     if (stands == null) _wishes.clear();
@@ -214,7 +221,7 @@ class StatusQueue extends SerialQueue {
       commonPrint.log('a failed start leaves the newer $last');
       return false;
     }
-    want(false, source: WishSource.failure);
+    want(false, source: WishSource.failure, failedStands: last?.stands);
     return true;
   }
 }
