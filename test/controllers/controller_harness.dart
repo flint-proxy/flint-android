@@ -75,11 +75,17 @@ class FakeCore extends Fake implements CoreController {
     return preloadAnswer;
   }
 
-  @override
-  Future<bool> get isInit async => true;
+  /// What setting the core up throws, as a missing geo database would.
+  Object? initThrows;
 
   @override
-  Future<bool> init(int version) async => true;
+  Future<bool> get isInit async => initThrows == null;
+
+  @override
+  Future<bool> init(int version) async {
+    if (initThrows case final error?) throw error;
+    return true;
+  }
 
   @override
   Future<void> shutdown(bool isUser) async {

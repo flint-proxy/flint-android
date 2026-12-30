@@ -79,6 +79,10 @@ class RunController {
     bool Function()? stands,
   }) {
     _lane.want(on, source: source, request: request, stands: stands);
+    // A stop asked for also ends what a change of core has to bring back.
+    if (!on && (source == WishSource.user || source == WishSource.service)) {
+      unawaited(preferences.setTunnelToResume(false));
+    }
     if (!_startup.isOpen) commonPrint.log('the wish waits for the launch');
     return _startup.after(() => _lane.run(() => _reconcile(const _Turn())));
   }
@@ -97,10 +101,16 @@ class RunController {
   /// network rules may keep the VPN off). The profile is applied first,
   /// whatever the port, and also when nothing starts.
   Future<void> launchRun({required bool on, bool Function()? stands}) {
-    if (on && _lane.wish == null) {
-      _lane.want(true, source: WishSource.launch, stands: stands);
-    }
+    if (on) launchWish(stands: stands);
     return _lane.run(() => _reconcile(const _Turn(applying: true)));
+  }
+
+  /// The launch's wish for a tunnel, unless something was asked for meanwhile.
+  /// Alone when the core did not come up: the change of core that brings one
+  /// back carries it out.
+  void launchWish({bool Function()? stands}) {
+    if (_lane.wish != null) return;
+    _lane.want(true, source: WishSource.launch, stands: stands);
   }
 
   /// Builds the tunnel again for options it takes only when established:

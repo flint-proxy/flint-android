@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flint/common/common.dart';
 import 'package:flint/controllers/run_controller.dart';
 import 'package:flint/library/engine_switch.dart';
@@ -33,10 +35,12 @@ void main() {
   setUp(() async {
     SharedPreferences.setMockInitialValues({});
     await preferences.setCoreChange(null);
+    await preferences.setTunnelToResume(false);
   });
 
   test('the next launch starts the tunnel, then settles the change', () async {
     await preferences.setCoreChange(_change.toJson());
+    await preferences.setTunnelToResume(true);
     final library = _Library();
     final h = harness(
       overrides: [libraryControllerProvider.overrideWith(() => library)],
@@ -50,6 +54,40 @@ void main() {
     final shown = h.read(engineSwitchProvider)!;
     expect(shown.busy, isFalse);
     expect(shown.error, isA<CoreDidNotStart>());
+  });
+
+  test('a core that did not come up at all leaves the wish', () async {
+    await preferences.setCoreChange(_change.toJson());
+    await preferences.setTunnelToResume(true);
+    final library = _Library();
+    final h = harness(
+      overrides: [libraryControllerProvider.overrideWith(() => library)],
+    );
+    h.core.initThrows = StateError('geo');
+    await h.controller.launch();
+    expect(h.read(isStartProvider), isFalse);
+    expect(h.run.wantsOn, isTrue);
+    h.core.initThrows = null;
+    await pumpEventQueue(times: 200);
+    expect(library.settled, [_change.next]);
+    expect(h.read(isStartProvider), isTrue);
+  });
+
+  test('a stop asked for before the app died is not undone', () async {
+    await preferences.setCoreChange(_change.toJson());
+    await preferences.setTunnelToResume(true);
+    final before = harness();
+    unawaited(before.run.want(false));
+    await pumpEventQueue();
+
+    final library = _Library();
+    final h = harness(
+      overrides: [libraryControllerProvider.overrideWith(() => library)],
+    );
+    await h.controller.launch();
+    expect(calls, isNot(contains('service.start')));
+    expect(h.run.wantsOn, isFalse);
+    await pumpEventQueue(times: 200);
   });
 
   test('a stop while the core is replaced stands', () async {

@@ -84,7 +84,15 @@ class AppController {
     _profiles.scheduleAutoUpdates();
     await _askTelemetryConsent();
     await _run.connectCore();
-    if (await _run.initCore()) await _initStatus();
+    if (await _run.initCore()) {
+      await _initStatus();
+    } else if (await preferences.getCoreChange() != null &&
+        await preferences.getTunnelToResume()) {
+      // The new core did not come up at all; the one before comes back with
+      // the tunnel once the launch is over.
+      await _rulesKnown();
+      _run.launchWish(stands: _rulesAllow);
+    }
     _ref.read(initProvider.notifier).value = true;
     // Once the launch has applied the profile and brought the tunnel up as
     // the settings say, so the check goes the way the app's requests go.
@@ -189,30 +197,33 @@ class AppController {
     await _run.syncRunState();
     commonPrint.log('init status');
     // The app died while it replaced the core under a running tunnel.
-    final resumes =
-        await preferences.getTunnelToResume() ||
-        await preferences.getCoreChange() != null;
+    final resumes = await preferences.getTunnelToResume();
     final running = _ref.read(isStartProvider);
-    final decisions = _ref.read(engineDecisionsProvider);
-    final rules = _ref.read(networkRulesSettingsProvider).enabled;
     final starts = resumes || _ref.read(appSettingProvider).autoRun;
-    if (rules && !running && starts) {
-      // The auto-start decides on the rules' current status, which the
-      // bridge reads as the app opens; not on none.
-      await decisions.whenKnown();
-    }
+    if (!running && starts) await _rulesKnown();
     await _run.launchRun(
       on: running || starts,
-      // While the network rules are on, the current decision owns on and
-      // off: the auto-start does not bring the VPN up where it keeps it off.
-      stands: running
-          ? null
-          : () =>
-                !_ref.read(networkRulesSettingsProvider).enabled ||
-                decisions.allowsOwnStart(),
+      stands: running ? null : _rulesAllow,
     );
-    if (resumes) await preferences.setTunnelToResume(false);
+    // A change of core goes on after the launch and ends it itself.
+    if (resumes && await preferences.getCoreChange() == null) {
+      await preferences.setTunnelToResume(false);
+    }
   }
+
+  // An own start decides on the network rules' current status, which the
+  // bridge reads as the app opens; not on none.
+  Future<void> _rulesKnown() async {
+    if (_ref.read(networkRulesSettingsProvider).enabled) {
+      await _ref.read(engineDecisionsProvider).whenKnown();
+    }
+  }
+
+  // While the network rules are on, the current decision owns on and off: an
+  // own start does not bring the VPN up where it keeps it off.
+  bool _rulesAllow() =>
+      !_ref.read(networkRulesSettingsProvider).enabled ||
+      _ref.read(engineDecisionsProvider).allowsOwnStart();
 
   Future<List<Package>> getPackages() async {
     // A list read without the vendor permission is partial; it must not stick once granted.
