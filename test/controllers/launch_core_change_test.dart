@@ -29,6 +29,15 @@ class _Library extends LibraryController {
   }
 }
 
+/// Waits for [library] to settle the change. The restart it waits for reads and
+/// writes files, which takes no fixed number of turns of the event loop.
+Future<void> _settled(_Library library) async {
+  while (library.settled.isEmpty) {
+    await Future<void>.delayed(const Duration(milliseconds: 5));
+  }
+  await pumpEventQueue();
+}
+
 // An app that died while it changed the core under a running tunnel.
 void main() {
   setUpHome();
@@ -47,7 +56,7 @@ void main() {
     );
     await h.controller.launch();
     expect(h.read(isStartProvider), isTrue);
-    await pumpEventQueue(times: 200);
+    await _settled(library);
 
     expect(library.settled, [_change.next]);
     expect(calls.indexOf('service.start'), lessThan(calls.indexOf('settle')));
@@ -68,7 +77,7 @@ void main() {
     expect(h.read(isStartProvider), isFalse);
     expect(h.run.wantsOn, isTrue);
     h.core.initThrows = null;
-    await pumpEventQueue(times: 200);
+    await _settled(library);
     expect(library.settled, [_change.next]);
     expect(h.read(isStartProvider), isTrue);
   });
@@ -87,7 +96,7 @@ void main() {
     await h.controller.launch();
     expect(calls, isNot(contains('service.start')));
     expect(h.run.wantsOn, isFalse);
-    await pumpEventQueue(times: 200);
+    await _settled(library);
   });
 
   test('a stop while the core is replaced stands', () async {

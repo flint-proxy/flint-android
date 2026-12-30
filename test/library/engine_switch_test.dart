@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:dio/dio.dart';
 import 'package:flint/common/constant.dart';
+import 'package:flint/common/preferences.dart';
 import 'package:flint/library/engine_switch.dart';
 import 'package:flint/library/model.dart';
 import 'package:flint/library/providers.dart';
@@ -9,6 +10,7 @@ import 'package:flint/providers/providers.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 final _release = LibraryRelease.concord(
   version: '0.1.1-flint.2',
@@ -21,6 +23,8 @@ final _release = LibraryRelease.concord(
 class _Library extends LibraryController {
   final started = <CorePick>[];
   final download = Completer<void>();
+  final settling = Completer<void>();
+  final settled = Completer<void>();
   void Function(int, int)? progress;
   CancelToken? cancel;
   Object? startError;
@@ -45,6 +49,12 @@ class _Library extends LibraryController {
   Future<void> change(CorePick next, {required bool wasRunning}) async {
     started.add(next);
     if (startError case final error?) throw error;
+  }
+
+  @override
+  Future<void> settleInterrupted(CoreChange change) {
+    settling.complete();
+    return settled.future;
   }
 }
 
@@ -177,6 +187,29 @@ void main() {
       const CorePick(kLibMihomo),
     ]);
   });
+
+  for (final fails in [false, true]) {
+    test('a change settled after the providers are gone ends quietly, '
+        'failed: $fails', () async {
+      SharedPreferences.setMockInitialValues({});
+      await preferences.setCoreChange(
+        const CoreChange(
+          before: CorePick(kLibConcord, '/libs/concord-v1'),
+          next: CorePick(kLibMihomo),
+        ).toJson(),
+      );
+      addTearDown(() => preferences.setCoreChange(null));
+      final done = engine().resume();
+      await library.settling.future;
+      container.dispose();
+      if (fails) {
+        library.settled.completeError(StateError('refused'));
+      } else {
+        library.settled.complete();
+      }
+      await expectLater(done, completes);
+    });
+  }
 
   test('one change at a time', () async {
     final done = engine().use(kLibConcord, download: _release);
