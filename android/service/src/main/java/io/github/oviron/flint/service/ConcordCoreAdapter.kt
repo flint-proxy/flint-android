@@ -11,7 +11,6 @@ import io.github.oviron.libconcord.PlatformHost
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.Executors
-import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicLong
 
 /**
@@ -135,7 +134,7 @@ class ConcordCoreAdapter(
             val setupElement = parseElement(setupParamsString)
             val initElement = parseElement(initParamsString)?.takeIf { it.isJsonObject }
             val unreadable = ConcordActionMapper.payloadRefusal("setupConfig", setupElement)
-                ?: "initClash: not an object".takeIf { initElement == null }
+                ?: ConcordActionMapper.initRefusal(initElement)
             if (unreadable != null) {
                 callback(unreadable)
                 return@execute
@@ -173,8 +172,8 @@ class ConcordCoreAdapter(
                 "config.apply",
                 ConcordActionMapper.mapSetupParams(setupElement, defaultConfigPath()),
             )
-            val applied = applyNumbered(applyReq, gen)
-            val refusal = if (applied == null) "config.apply timed out" else ConcordActionMapper.extractRpcError(applied)
+            val applied = applyNumbered(applyReq, gen) ?: return@execute
+            val refusal = ConcordActionMapper.extractRpcError(applied)
             if (refusal == null) startAfterQuickSetup(stopsBefore)
             callback(refusal.orEmpty())
         }
@@ -235,7 +234,7 @@ class ConcordCoreAdapter(
         try {
             // Over a new session too: the tunnel outlives the one it was started over.
             synchronized(runLock) { stops++ }
-            if (isLoaded()) sendTunStopBestEffort()
+            if (isLoaded() && configured) sendTunStopBestEffort()
         } finally {
             clearPlatformHost()
         }
@@ -294,9 +293,9 @@ class ConcordCoreAdapter(
                 answered.countDown()
             }
         }
-        if (answered.await(START_TIMEOUT_SECONDS, TimeUnit.SECONDS)) return
-        // The caller finds no port and gives the start up: none may open later.
-        client.sendRpc(ConcordActionMapper.buildRpc(client.nextId("quick-stop"), "stopListener", "engine.stop", JsonObject())) {}
+        // The session answers for a core that does not. A caller that gives up
+        // meanwhile sends a stop, which comes after this start.
+        answered.await()
     }
 
     private fun handleFenceConfig(id: String, rawData: JsonElement?, callback: (String?) -> Unit) {
@@ -368,19 +367,23 @@ class ConcordCoreAdapter(
             }
             val request = rpcFor(data)
                 ?: return@execute callback(ConcordActionMapper.actionError(id, method, "invalid $method"))
-            val raw = applyNumbered(request, gen)
-                ?: return@execute callback(ConcordActionMapper.actionError(id, method, "${request.rpcMethod} timed out"))
+            val raw = applyNumbered(request, gen) ?: return@execute
             callback(ConcordActionMapper.fromJsonRpcResponse(request, raw))
         }
     }
 
-    // The answer to [request], a config or a change of it, once it is settled.
+    // The answer to [request], a config or a change of it. The core may have taken
+    // one whose answer was lost, and a refusal would have the app put the old
+    // config back beside it: what runs is asked. Null when that is not known
+    // either: no answer then, and the app settles it itself.
     private fun applyNumbered(request: ConcordActionMapper.RpcRequest, gen: Long?): String? {
         val answer = client.sendRpcSync(request) ?: return null
-        val lost = gen != null && ConcordActionMapper.isTransportError(answer)
-        // The core may have taken what it could not answer: a refusal would have
-        // the app put the old config back beside it.
-        val raw = if (lost && runsGeneration(gen!!)) ConcordEventMapper.rpcOkJson(request.rpcId) else answer
+        val raw = if (gen != null && ConcordActionMapper.isTransportError(answer)) {
+            val runs = runningGeneration(above = gen) ?: return null
+            if (runs == gen) ConcordEventMapper.rpcOkJson(request.rpcId) else answer
+        } else {
+            answer
+        }
         if (ConcordActionMapper.extractRpcError(raw) == null) {
             if (request.actionMethod == "setupConfig") {
                 ConcordWarnings.log(raw)
@@ -391,16 +394,17 @@ class ConcordCoreAdapter(
         return raw
     }
 
-    // Whether the core runs [gen]. It answers after an apply it is still on.
-    private fun runsGeneration(gen: Long): Boolean {
+    // The generation the core runs, once it is done with an apply it is still on;
+    // none up to [above] comes into force later.
+    private fun runningGeneration(above: Long): Long? {
         val request = ConcordActionMapper.buildRpc(
             client.nextId("fence-lost"),
             "setupConfig",
             "config.fence",
-            JsonObject().apply { addProperty("generation", gen) },
+            JsonObject().apply { addProperty("generation", above + 1) },
         )
         val result = client.sendRpcSync(request)?.let(::parseObject)?.get("result")?.takeIf { it.isJsonObject }
-        return result?.asJsonObject?.get("applied")?.takeIf { it.isJsonPrimitive }?.asLong == gen
+        return result?.asJsonObject?.get("applied")?.takeIf { it.isJsonPrimitive }?.asLong
     }
 
     // Null for an action Concord has nothing for, and for one whose data cannot be read.
@@ -542,8 +546,12 @@ class ConcordCoreAdapter(
         })
 
     private fun sendTunStopBestEffort() {
-        val req = ConcordActionMapper.buildRpc(client.nextId("tun-stop"), "tunStop", "tun.stop", JsonObject())
-        client.sendRpcSync(req, timeoutSeconds = TUN_STOP_TIMEOUT_SECONDS)
+        repeat(TUN_STOP_TRIES) { i ->
+            if (i > 0) Thread.sleep(TUN_STOP_RETRY_MS)
+            val req = ConcordActionMapper.buildRpc(client.nextId("tun-stop"), "tunStop", "tun.stop", JsonObject())
+            val raw = client.sendRpcSync(req, timeoutSeconds = TUN_STOP_TIMEOUT_SECONDS) ?: return
+            if (ConcordActionMapper.extractRpcError(raw) == null) return
+        }
     }
 
     private fun clearPlatformHost() {
@@ -613,7 +621,8 @@ class ConcordCoreAdapter(
 
         // Only for a run whose end is lost: groups in groups wait for each other.
         private const val DELAY_RUN_TIMEOUT_S = 60L
-        private const val START_TIMEOUT_SECONDS = 10L
+        private const val TUN_STOP_TRIES = 3
+        private const val TUN_STOP_RETRY_MS = 200L
         private const val TUN_STOP_TIMEOUT_SECONDS = 3L
         private const val JSON_RPC_METHOD_NOT_FOUND = -32601
         // The settings wait for it.

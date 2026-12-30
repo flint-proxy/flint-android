@@ -428,6 +428,7 @@ class ConcordAdapterTest {
             "testGroups" to """{"group-names":["G"],"timeout":"soon"}""",
             "testDelay" to """{"proxy-name":"a","timeout":[]}""",
             "setupConfig" to """{"generation":"7"}""",
+            "setupConfig" to """{"generation":7.5}""",
         )
         for ((method, data) in payloads) {
             val reply = awaitReply { cb -> adapter.invokeAction("""{"id":"x","method":"$method","data":$data}""", cb) }

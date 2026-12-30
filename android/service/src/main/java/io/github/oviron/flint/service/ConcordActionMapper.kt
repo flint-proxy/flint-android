@@ -93,17 +93,25 @@ object ConcordActionMapper {
             // An absent name must not pass for an empty one, which lets go of the pick.
             "changeProxy" -> listOf("group-name", PROXY_NAME).firstOrNull { !src.isText(it) }
             "testGroups" -> "group-names".takeUnless { src.get(it)?.isJsonArray == true }
-            "setupConfig", "updateConfig" -> GENERATION.takeUnless { src.get(it).isAbsentOrNumber() }
+            "setupConfig", "updateConfig" -> GENERATION.takeUnless { src.get(it).isAbsentOrWhole() }
             else -> null
-        } ?: "timeout".takeUnless { src.get(it).isAbsentOrNumber() }
+        } ?: "timeout".takeUnless { src.get(it).isAbsentOrWhole() }
         return wrong?.let { "$method: no valid $it" }
     }
 
     private fun JsonObject.isText(key: String): Boolean =
         get(key)?.takeIf { it.isJsonPrimitive }?.asJsonPrimitive?.isString == true
 
-    private fun JsonElement?.isAbsentOrNumber(): Boolean =
-        this == null || isJsonNull || (isJsonPrimitive && asJsonPrimitive.isNumber)
+    private fun JsonElement?.isAbsentOrWhole(): Boolean =
+        this == null || isJsonNull ||
+            (isJsonPrimitive && asJsonPrimitive.isNumber && runCatching { asBigDecimal.longValueExact() }.isSuccess)
+
+    /** As [payloadRefusal], of the params a quickSetup starts the core with. */
+    fun initRefusal(params: JsonElement?): String? = when {
+        params?.isJsonObject != true -> "initClash: not an object"
+        !params.asJsonObject.get("version").isAbsentOrWhole() -> "initClash: no valid version"
+        else -> null
+    }
 
     /** Whether the core never got the request or its answer was lost; an answer of its own is not that. */
     fun isTransportError(rpcResponseJson: String): Boolean =
