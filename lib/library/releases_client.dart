@@ -24,6 +24,9 @@ class ReleasesClient {
     final out = <LibraryRelease>[];
     for (final raw in res.data ?? const []) {
       final r = (raw as Map).cast<String, dynamic>();
+      final tag = r['tag_name'] as String;
+      final version = tag.startsWith('v') ? tag.substring(1) : tag;
+      if (!isFlintBuild(version)) continue;
       final assets = ((r['assets'] as List?) ?? const [])
           .map((a) => (a as Map).cast<String, dynamic>())
           .toList();
@@ -41,8 +44,6 @@ class ReleasesClient {
       );
       if (meta == null || aar == null || asc == null) continue;
 
-      final tag = r['tag_name'] as String;
-      final version = tag.startsWith('v') ? tag.substring(1) : tag;
       // Every core the app can run (bridge ABI 4, v0.3.17 on) is signed twice.
       if (sig == null) continue;
 
@@ -66,6 +67,7 @@ class ReleasesClient {
           ascUrl: asc['browser_download_url'] as String,
           sigUrl: sig['browser_download_url'] as String,
           sha256: m['sha256'] as String? ?? '',
+          sizeBytes: (aar['size'] as num?)?.toInt() ?? 0,
         ),
       );
     }
@@ -76,15 +78,24 @@ class ReleasesClient {
   // atomic rename.
   Future<({String aar, String asc, String sig})> download(
     LibraryRelease rel,
-    String tempDirPath,
-  ) async {
+    String tempDirPath, {
+    ProgressCallback? onProgress,
+    CancelToken? cancelToken,
+  }) async {
     final base = '$tempDirPath/${rel.label}-v${rel.version}';
     final aar = '$base.aar';
     final asc = '$aar.asc';
-    await _downloadTo(rel.aarUrl, aar);
-    await _downloadTo(rel.ascUrl, asc);
+    // The signatures first: a release without them is refused before its tens
+    // of megabytes.
+    await _downloadTo(rel.ascUrl, asc, cancelToken: cancelToken);
     final sig = '$aar.sig';
-    await _downloadTo(rel.sigUrl, sig);
+    await _downloadTo(rel.sigUrl, sig, cancelToken: cancelToken);
+    await _downloadTo(
+      rel.aarUrl,
+      aar,
+      onProgress: onProgress,
+      cancelToken: cancelToken,
+    );
     return (aar: aar, asc: asc, sig: sig);
   }
 
@@ -104,9 +115,19 @@ class ReleasesClient {
     }
   }
 
-  Future<void> _downloadTo(String url, String dest) async {
+  Future<void> _downloadTo(
+    String url,
+    String dest, {
+    ProgressCallback? onProgress,
+    CancelToken? cancelToken,
+  }) async {
     final part = '$dest.part';
-    await _dio.download(url, part);
+    await _dio.download(
+      url,
+      part,
+      onReceiveProgress: onProgress,
+      cancelToken: cancelToken,
+    );
     await File(part).rename(dest);
   }
 }

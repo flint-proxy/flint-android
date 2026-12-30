@@ -48,6 +48,21 @@ class ActiveLibsTest {
     }
 
     @Test
+    fun `concord label resolves libconcord shared libraries`() {
+        assertEquals(listOf("libconcord.so", "libconcord-jni.so"), ActiveLibs.requiredSoFor(ActiveLibs.CONCORD))
+        assertEquals(listOf("libclash.so", "libmihomo-jni.so"), ActiveLibs.requiredSoFor(ActiveLibs.MIHOMO))
+        val concordSo = ActiveLibs.CONCORD_SO
+        val dir = File(libs.root, "concord-v0.1.0-oviron.2").apply {
+            mkdirs()
+            concordSo.forEach { File(this, it).writeText("core $it") }
+            libs.recordVerified(this, concordSo)
+        }
+        libs.setActive(ActiveLibs.CONCORD, dir.path)
+        assertNull(libs.rejection(dir.path, concordSo))
+        assertEquals(dir.path, libs.dirFor(ActiveLibs.CONCORD, concordSo))
+    }
+
+    @Test
     fun `a core changed after its install is refused`() {
         val dir = installed()
         File(dir, so.first()).writeText("something else")
@@ -168,6 +183,34 @@ class ActiveLibsTest {
             }
         }
     }
+
+    @Test
+    fun aCoreOfAnotherBridgeIsRefusedAfterAnAppUpdate() {
+        val dir = core(File(libs.root, "concord-v1")).also { libs.recordVerified(it, so, bridgeAbi = 1) }
+
+        assertNull(libs.check(dir.path, so, bridgeAbi = 1).rejection)
+        assertEquals("made for another version of Flint", libs.check(dir.path, so, bridgeAbi = 2).rejection)
+    }
+
+    @Test
+    fun aDownloadThatDoesNotLoadIsNoLongerInstalled() {
+        val broken = installed("concord-v1")
+        val other = installed("concord-v2")
+        libs.setActive(ActiveLibs.CONCORD, broken.path)
+
+        libs.markFailed(ActiveLibs.CONCORD, broken.path, "changed since its install")
+
+        assertEquals(listOf(other.name), libs.installed().map { it.name })
+        assertFalse(broken.exists())
+        assertEquals("changed since its install", libs.failure(ActiveLibs.CONCORD)?.reason)
+    }
+
+    @Test
+    fun aCoreInstalledBeforeBridgesWereRecordedStillLoads() {
+        val dir = core(File(libs.root, "mihomo-v1")).also { libs.recordVerified(it, so) }
+
+        assertNull(libs.check(dir.path, so, bridgeAbi = 4).rejection)
+    }
 }
 
 // Writes failure records under its own labels, as :remote's markFailed does.
@@ -175,7 +218,7 @@ object ActiveLibsWriter {
     const val WRITES = 40
 
     fun write(libs: ActiveLibsFile, process: String) {
-        for (i in 1..WRITES) libs.markFailed("$process-$i", "/nowhere", "$process $i")
+        for (i in 1..WRITES) libs.markFailed("$process-$i", "", "$process $i")
     }
 
     @JvmStatic

@@ -19,8 +19,6 @@ import io.github.oviron.flint.service.models.toCIDR
 import io.github.oviron.flint.service.modules.NetworkObserveModule
 import io.github.oviron.flint.service.modules.NotificationModule
 import io.github.oviron.flint.service.modules.WakeLockModule
-import io.github.oviron.libmihomo.Clash
-import io.github.oviron.libmihomo.TunInterface
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -86,10 +84,8 @@ class VpnService : SystemVpnService(), IBaseService,
         return InetSocketAddress(InetAddress.getByName(url.host), url.port)
     }
 
-    private val tunBridge = object : TunInterface {
-        override fun protect(fd: Int) {
-            this@VpnService.protect(fd)
-        }
+    private val tunBridge = object : CoreTunBridge {
+        override fun protect(fd: Int): Boolean = this@VpnService.protect(fd)
 
         override fun resolverProcess(
             protocol: Int,
@@ -229,9 +225,9 @@ class VpnService : SystemVpnService(), IBaseService,
         // Clash.startTUN closes any previous sing_tun listener under tunLock before
         // binding the new fd, so an in-place rebuild never leaks the old stack.
         val error = gate.whileOpen(run) {
-            Clash.startTUN(
+            CoreRegistry.current.startTun(
                 fd = tunnel.detachFd(),
-                cb = tunBridge,
+                bridge = tunBridge,
                 device = "Flint",
                 stack = options.stack,
                 address = tunAddress(includeIpv6 = ipv6TunAdded),
@@ -268,7 +264,8 @@ class VpnService : SystemVpnService(), IBaseService,
 
     override fun tearDown() {
         loader.cancel()
-        if (Clash.isLoaded()) Clash.stopTun()
+        val core = CoreRegistry.current
+        if (core.isLoaded()) core.stopTun()
         stopSelf()
     }
 

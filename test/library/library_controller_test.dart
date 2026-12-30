@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:dio/dio.dart' show CancelToken;
 import 'package:flint/library/model.dart';
 import 'package:flint/library/providers.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -24,7 +25,11 @@ class _Installs extends LibraryController {
   final pending = <Completer<void>>[];
 
   @override
-  Future<void> fetchAndInstall(LibraryRelease rel) {
+  Future<void> fetchAndInstall(
+    LibraryRelease rel, {
+    void Function(int received, int total)? onProgress,
+    CancelToken? cancelToken,
+  }) {
     started.add(rel.version);
     final done = Completer<void>();
     pending.add(done);

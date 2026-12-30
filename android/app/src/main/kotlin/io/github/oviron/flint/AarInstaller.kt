@@ -21,6 +21,7 @@ object AarInstaller {
         val expectedSha256: String,
         val abi: String,
         val requiredSo: List<String>,
+        val bridgeAbi: Int,
         val dirName: String,
         val version: String = "",
         val sig: File? = null,
@@ -44,7 +45,7 @@ object AarInstaller {
         // they move into place: :remote loads them only while they hash as now,
         // and the settings list only folders with a record.
         spec.requiredSo.forEach { File(tmp, it).setReadOnly() }
-        ActiveLibs.recordVerified(context, dest, spec.requiredSo, filesIn = tmp)
+        ActiveLibs.recordVerified(context, dest, spec.requiredSo, filesIn = tmp, bridgeAbi = spec.bridgeAbi)
         if (dest.exists()) dest.deleteRecursively()
         if (!tmp.renameTo(dest)) {
             tmp.deleteRecursively()

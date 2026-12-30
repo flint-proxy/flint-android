@@ -14348,6 +14348,321 @@ class AppLocalizations {
       args: [],
     );
   }
+
+  /// `Built into the app, proven over years`
+  String get setEngineMihomoAbout {
+    return Intl.message(
+      'Built into the app, proven over years',
+      name: 'setEngineMihomoAbout',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Every protocol and setting Flint has`
+  String get setEngineMihomoFull {
+    return Intl.message(
+      'Every protocol and setting Flint has',
+      name: 'setEngineMihomoFull',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Works at once, nothing to download`
+  String get setEngineMihomoReady {
+    return Intl.message(
+      'Works at once, nothing to download',
+      name: 'setEngineMihomoReady',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Takes more memory`
+  String get setEngineMihomoMemory {
+    return Intl.message(
+      'Takes more memory',
+      name: 'setEngineMihomoMemory',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `A young core written in Rust`
+  String get setEngineConcordAbout {
+    return Intl.message(
+      'A young core written in Rust',
+      name: 'setEngineConcordAbout',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Takes less memory`
+  String get setEngineConcordMemory {
+    return Intl.message(
+      'Takes less memory',
+      name: 'setEngineConcordMemory',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Runs the same profiles`
+  String get setEngineConcordProfiles {
+    return Intl.message(
+      'Runs the same profiles',
+      name: 'setEngineConcordProfiles',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Skips servers with settings it does not support`
+  String get setEngineConcordGaps {
+    return Intl.message(
+      'Skips servers with settings it does not support',
+      name: 'setEngineConcordGaps',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `New`
+  String get setEngineNew {
+    return Intl.message('New', name: 'setEngineNew', desc: '', args: []);
+  }
+
+  /// `Switch to {engine}`
+  String setEngineUse(Object engine) {
+    return Intl.message(
+      'Switch to $engine',
+      name: 'setEngineUse',
+      desc: '',
+      args: [engine],
+    );
+  }
+
+  /// `Download and switch · {size}`
+  String setEngineDownload(Object size) {
+    return Intl.message(
+      'Download and switch · $size',
+      name: 'setEngineDownload',
+      desc: '',
+      args: [size],
+    );
+  }
+
+  /// `Update · {size}`
+  String setEngineUpdate(Object size) {
+    return Intl.message(
+      'Update · $size',
+      name: 'setEngineUpdate',
+      desc: '',
+      args: [size],
+    );
+  }
+
+  /// `Downloading… {received} of {total}`
+  String setEngineDownloading(Object received, Object total) {
+    return Intl.message(
+      'Downloading… $received of $total',
+      name: 'setEngineDownloading',
+      desc: '',
+      args: [received, total],
+    );
+  }
+
+  /// `Checking the signature…`
+  String get setEngineInstalling {
+    return Intl.message(
+      'Checking the signature…',
+      name: 'setEngineInstalling',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Restarting the core…`
+  String get setEngineSwitching {
+    return Intl.message(
+      'Restarting the core…',
+      name: 'setEngineSwitching',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `The current core keeps running meanwhile.`
+  String get setEngineMeanwhile {
+    return Intl.message(
+      'The current core keeps running meanwhile.',
+      name: 'setEngineMeanwhile',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Switch to {engine}?`
+  String setEngineSwitchTitle(Object engine) {
+    return Intl.message(
+      'Switch to $engine?',
+      name: 'setEngineSwitchTitle',
+      desc: '',
+      args: [engine],
+    );
+  }
+
+  /// `Update {engine}?`
+  String setEngineUpdateTitle(Object engine) {
+    return Intl.message(
+      'Update $engine?',
+      name: 'setEngineUpdateTitle',
+      desc: '',
+      args: [engine],
+    );
+  }
+
+  /// `Flint downloads {size} from GitHub and checks the signature. Then the core restarts, and open connections drop.`
+  String setEngineDownloadText(Object size) {
+    return Intl.message(
+      'Flint downloads $size from GitHub and checks the signature. Then the core restarts, and open connections drop.',
+      name: 'setEngineDownloadText',
+      desc: '',
+      args: [size],
+    );
+  }
+
+  /// `The core restarts, and open connections drop.`
+  String get setEngineSwitchText {
+    return Intl.message(
+      'The core restarts, and open connections drop.',
+      name: 'setEngineSwitchText',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `{engine} didn't start`
+  String setEngineDidNotStart(Object engine) {
+    return Intl.message(
+      '$engine didn\'t start',
+      name: 'setEngineDidNotStart',
+      desc: '',
+      args: [engine],
+    );
+  }
+
+  /// `{engine} didn't download`
+  String setEngineDidNotDownload(Object engine) {
+    return Intl.message(
+      '$engine didn\'t download',
+      name: 'setEngineDidNotDownload',
+      desc: '',
+      args: [engine],
+    );
+  }
+
+  /// `{engine} wasn't installed`
+  String setEngineDidNotInstall(Object engine) {
+    return Intl.message(
+      '$engine wasn\'t installed',
+      name: 'setEngineDidNotInstall',
+      desc: '',
+      args: [engine],
+    );
+  }
+
+  /// `The core you had keeps running.`
+  String get setEngineNoChange {
+    return Intl.message(
+      'The core you had keeps running.',
+      name: 'setEngineNoChange',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `{engine} is running instead.`
+  String setEngineRunsInstead(Object engine) {
+    return Intl.message(
+      '$engine is running instead.',
+      name: 'setEngineRunsInstead',
+      desc: '',
+      args: [engine],
+    );
+  }
+
+  /// `Stay on {engine}`
+  String setEngineStay(Object engine) {
+    return Intl.message(
+      'Stay on $engine',
+      name: 'setEngineStay',
+      desc: '',
+      args: [engine],
+    );
+  }
+
+  /// `Skipped as not supported: {names}`
+  String setEngineSkipped(Object names) {
+    return Intl.message(
+      'Skipped as not supported: $names',
+      name: 'setEngineSkipped',
+      desc: '',
+      args: [names],
+    );
+  }
+
+  /// `Versions of {engine}`
+  String setEngineVersions(Object engine) {
+    return Intl.message(
+      'Versions of $engine',
+      name: 'setEngineVersions',
+      desc: '',
+      args: [engine],
+    );
+  }
+
+  /// `Not downloaded`
+  String get setEngineNotInstalled {
+    return Intl.message(
+      'Not downloaded',
+      name: 'setEngineNotInstalled',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `The VPN did not come up with this profile.`
+  String get setEngineNoTunnel {
+    return Intl.message(
+      'The VPN did not come up with this profile.',
+      name: 'setEngineNoTunnel',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `The core you had did not come back either: the VPN is off. Turn it on from Home.`
+  String get setEngineNotRestored {
+    return Intl.message(
+      'The core you had did not come back either: the VPN is off. Turn it on from Home.',
+      name: 'setEngineNotRestored',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `The core you had is running again.`
+  String get setEngineRestored {
+    return Intl.message(
+      'The core you had is running again.',
+      name: 'setEngineRestored',
+      desc: '',
+      args: [],
+    );
+  }
 }
 
 class AppLocalizationDelegate extends LocalizationsDelegate<AppLocalizations> {

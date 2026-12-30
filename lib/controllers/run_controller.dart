@@ -653,9 +653,21 @@ class RunController {
     return initCore();
   }
 
+  /// Whether what runs is still asked to be on: the off that a start which did
+  /// not run, or a change of core, leaves behind is not a stop anyone asked for.
+  bool get wantsOn {
+    final wish = _lane.wish;
+    return wish != null &&
+        (wish.on ||
+            wish.source == WishSource.failure ||
+            wish.source == WishSource.coreChange);
+  }
+
   /// What a recycle of the core's process has this controller do.
-  CoreRecycle get coreRecycle =>
-      (stop: () => want(false), restartCore: restartCore);
+  CoreRecycle get coreRecycle => (
+    stop: () => want(false, source: WishSource.coreChange),
+    restartCore: restartCore,
+  );
 
   /// Brings back a core that is gone (the app back in front): what runs
   /// comes back with it only when it shows as running.

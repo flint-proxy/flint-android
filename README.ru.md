@@ -4,7 +4,7 @@
 
 # Flint для Android
 
-**Открытый Android-клиент на ядре mihomo через прямой JNI — без рекламы, без отправки данных без вашего согласия.** Отчёты о сбоях и статистика включаются только по согласию и уходят на наш собственный сервер; подробно — в [PRIVACY.md](PRIVACY.md).
+**Открытый Android-клиент с выбором из двух ядер, mihomo и Concord, — без рекламы, без отправки данных без вашего согласия.** Отчёты о сбоях и статистика включаются только по согласию и уходят на наш собственный сервер; подробно — в [PRIVACY.md](PRIVACY.md).
 
 [English](README.md) · **Русский**
 
@@ -12,7 +12,7 @@
   <a href="https://github.com/oviron/flint-android/releases/latest"><img src="https://img.shields.io/github/v/release/oviron/flint-android?style=flat-square&color=FF6B00&logo=github" alt="Последний релиз"></a>
   <a href="https://github.com/oviron/flint-android/actions/workflows/build.yaml"><img src="https://img.shields.io/github/actions/workflow/status/oviron/flint-android/build.yaml?branch=main&style=flat-square&logo=githubactions&logoColor=white&label=CI" alt="Статус CI"></a>
   <a href="https://github.com/oviron/flint-android/releases/latest"><img src="https://img.shields.io/badge/Android-10%2B%20(API%2029%E2%80%9337)-3DDC84?style=flat-square&logo=android&logoColor=white" alt="Android 10+"></a>
-  <a href="https://github.com/oviron/libmihomo-android"><img src="https://img.shields.io/badge/core-mihomo%20JNI-162B3D?style=flat-square" alt="mihomo JNI"></a>
+  <a href="https://github.com/oviron/libmihomo-android"><img src="https://img.shields.io/badge/core-mihomo%20%C2%B7%20Concord-162B3D?style=flat-square" alt="mihomo и Concord"></a>
   <a href="LICENSE"><img src="https://img.shields.io/github/license/oviron/flint-android?style=flat-square&color=2B6CB0" alt="Лицензия GPL-3.0"></a>
 </p>
 
@@ -29,7 +29,19 @@
 
 ---
 
-Flint запускает [MetaCubeX/mihomo](https://github.com/MetaCubeX/mihomo) внутри Android **напрямую через JNI** — без локального REST-контроллера. Нативный мост живёт в отдельном репозитории [oviron/libmihomo-android](https://github.com/oviron/libmihomo-android) и подтягивается при сборке как `.aar` с проверкой SHA-256, подписи OpenPGP (`.aar.asc`) и гибридной подписи Ed25519 + ML-DSA-65 (`.aar.sig`), оставляя этот репозиторий свободным от C/C++/Go-тулчейнов.
+Flint запускает прокси-ядро внутри Android **напрямую через JNI** — без локального REST-контроллера. Ядра собираются в своих репозиториях и приходят как `.aar` с проверкой SHA-256, подписи OpenPGP (`.aar.asc`) и гибридной подписи Ed25519 + ML-DSA-65 (`.aar.sig`), оставляя этот репозиторий свободным от C/C++/Go/Rust-тулчейнов.
+
+### Два ядра
+
+| | **mihomo** *(по умолчанию)* | **Concord** |
+| :--- | :--- | :--- |
+| Что это | Ядро семейства Clash на Go, проверено годами | Молодое ядро на Rust, читает те же профили |
+| Где оно | Встроено в приложение | Скачивается, когда вы его выбрали (около 60 МБ); подписи проверяет телефон |
+| Память | Больше | Меньше |
+| Протоколы | Всё, что Flint умеет импортировать | Большая часть; сервер с настройками, которых ядро не поддерживает, пропускается и называется, остальные работают |
+| Исходники | [oviron/libmihomo-android](https://github.com/oviron/libmihomo-android/blob/main/README.ru.md) на [oviron/mihomo](https://github.com/oviron/mihomo/blob/compat/README.ru.md) | [oviron/concord](https://github.com/oviron/concord), форк [concord-net/concord](https://github.com/concord-net/concord) |
+
+Переключение — Настройки → Расширенные → Ядро, профили остаются как есть. Если Concord не запустится, Flint включит mihomo и скажет об этом. Версии обоих ядер — `<версия оригинала>-flint.<номер сборки>`.
 
 Нужен клиент для macOS, Windows или Linux? См. десктопную версию: **[oviron/flint](https://github.com/oviron/flint/blob/main/README.ru.md)**.
 
@@ -64,7 +76,7 @@ Flint запускает [MetaCubeX/mihomo](https://github.com/MetaCubeX/mihomo)
 - **Единый интерфейс и редактор на месте:** Главная, Серверы, Редактор, Настройки и Диагностика в одной дизайн-системе. Списки, сценарии, правила приложений, узлы, группы, оверрайды и исходный YAML редактируются на месте с сохранением структуры файла и проверкой ядром перед сохранением.
 - **Раздельное туннелирование и атомарная пересборка VPN:** режимы *Все*, *Только выбранные* и *Кроме выбранных* средствами самого Android (банковские и локальные приложения остаются вне туннеля), с атомарной пересборкой туннеля VPN→VPN без окна утечки при изменении правил или настроек.
 - **Сетевые правила и Live Updates:** фоновый наблюдатель, который сам включает/выключает VPN или меняет профиль в зависимости от сети (*конкретный Wi-Fi*, *любой Wi-Fi*, *мобильная сеть*), а также живые уведомления (Live Updates) в строке состояния и на экране блокировки в Android 16+.
-- **Смена ядра на телефоне и встроенная база GeoSite:** из коробки работает сборка `compat` из `oviron/mihomo` (ядро mihomo с отпечатками в стиле Xray, например `chrome155`), а в «Версии ядра» можно переключиться на апстрим или сборку `full`. В APK вшита базовая база GeoSite с фоновым автообновлением — первое подключение не зависнет в сети с заблокированным GitHub.
+- **Выбор ядра и встроенная база GeoSite:** из коробки работает mihomo с отпечатками свежих браузеров (например `chrome155`), Concord включается в два нажатия, и каждое ядро обновляется в настройках отдельно. В APK вшита базовая база GeoSite с фоновым автообновлением — первое подключение не зависнет в сети с заблокированным GitHub.
 - **Подписки и квоты:** импорт Xray/V2Ray, sing-box, SIP008 и Clash YAML только с `proxies:` с группировкой и отображением остатка трафика и срока действия, а также передача полных Clash-конфигов напрямую ядру.
 - **Диагностика:** история DNS-запросов ядра, проверка выходного IP (работает даже на белых списках с `MATCH,REJECT`), настраиваемый MTU туннеля и поддержка разрешения на доступ к локальной сети в Android 17.
 - **Шифрованные бэкапы и защита транспорта:** резервные копии WebDAV шифруются на клиенте (`AES-256-GCM` + `Argon2id`, с обратной совместимостью со старыми `backup.zip`), релизные сборки доверяют только системным корневым сертификатам, VLESS REALITY использует постквантовый обмен ключами (где поддерживается отпечатком), а профили WireGuard без `pre-shared-key` выводят предупреждение с рекомендацией 256-битного PSK.
@@ -114,7 +126,7 @@ cd flint-android
 dart setup.dart android          # все 3 ABI; --arch arm64 для одного ABI
 ```
 
-Скрипт скачивает закреплённую версию `libmihomo-android-<version>.aar` в `android/core/libs/`, проверяет её SHA-256, подпись OpenPGP (`android/app/src/main/assets/oviron-signing.pub.asc`) и гибридную подпись Ed25519 + ML-DSA-65 (`android/app/src/main/assets/oviron-signing-hybrid.pub`) и собирает split-APK в `dist/`. Без релизного ключа подписи это сборки **Flint Dev** (`io.github.oviron.flint.dev`).
+Скрипт скачивает закреплённые версии `libmihomo-android-<version>.aar` и `libconcord-android-<version>.aar` в `android/core/libs/`, проверяет у каждой SHA-256, подпись OpenPGP (`android/app/src/main/assets/oviron-signing.pub.asc`) и гибридную подпись Ed25519 + ML-DSA-65 (`android/app/src/main/assets/oviron-signing-hybrid.pub`) и собирает split-APK в `dist/`. Без релизного ключа подписи это сборки **Flint Dev** (`io.github.oviron.flint.dev`). В canary и dev лежат оба ядра, стабильное приложение скачивает Concord само (dev-сборка с `ORG_GRADLE_PROJECT_flintConcord=download` ведёт себя так же).
 
 **Pre-commit хук** (запускает `dart format` и `flutter analyze --fatal-infos` на staged-файлах):
 
@@ -128,16 +140,17 @@ CI (`build.yaml`) проверяет форматирование, статич�
 
 ## Экосистема Flint
 
-Flint устроен как набор небольших независимых репозиториев. Приложения и Android JNI-библиотека — самостоятельные проекты, а форки `mihomo` и `utls` — **временные наборы патчей**, которые существуют только пока апстрим отстаёт по конкретным актуальным фичам (свежие TLS-отпечатки браузеров и совместимость с Xray-core 26.12.22); по мере принятия изменений в апстриме патчи убираются.
+Flint устроен как набор небольших независимых репозиториев. Приложения и Android JNI-библиотека — самостоятельные проекты, а форки `mihomo`, `concord` и `utls` — **временные наборы патчей**, которые существуют только пока апстрим отстаёт по конкретным актуальным фичам (свежие TLS-отпечатки браузеров и совместимость с Xray-core 26.12.22); по мере принятия изменений в апстриме патчи убираются.
 
 ```mermaid
 flowchart LR
   FD["<b>oviron/flint</b><br/>macOS · Windows · Linux"] --> MH
   FA["<b>oviron/flint-android</b><br/>Android-клиент"] --> LM["<b>oviron/libmihomo-android</b><br/>Android JNI .aar"]
-  LM -. "стабильные: апстрим" .-> UP["MetaCubeX/mihomo"]
-  LM -. "сборки compat/full" .-> MH["<b>oviron/mihomo</b><br/>временные патчи"]
+  FA --> CO["<b>oviron/concord</b><br/>ядро на Rust, Android .aar"]
+  LM --> MH["<b>oviron/mihomo</b><br/>временные патчи"]
   MH --> UT["<b>oviron/utls</b><br/>временные патчи"]
-  MH -. "ребейз на теги" .-> UP
+  MH -. "ребейз на теги" .-> UP["MetaCubeX/mihomo"]
+  CO -. "сливает" .-> UC["concord-net/concord"]
 ```
 
 | Репозиторий | Роль | Статус |
@@ -145,7 +158,8 @@ flowchart LR
 | **[oviron/flint](https://github.com/oviron/flint/blob/main/README.ru.md)** | Нативный десктопный клиент (macOS AppKit, Windows WPF, Linux GTK 4) | Самостоятельный продукт |
 | **[oviron/flint-android](https://github.com/oviron/flint-android/blob/main/README.ru.md)** | Android-клиент (Flutter + Kotlin Material 3) | Самостоятельный продукт |
 | **[oviron/libmihomo-android](https://github.com/oviron/libmihomo-android/blob/main/README.ru.md)** | Отдельная Android JNI-библиотека `.aar` поверх mihomo | Самостоятельная библиотека |
-| **[oviron/mihomo](https://github.com/oviron/mihomo/blob/compat/README.ru.md)** | Слои патчей поверх `MetaCubeX/mihomo` (`utls` / `compat` / `full`) | Временный форк до апстрима |
+| **[oviron/mihomo](https://github.com/oviron/mihomo/blob/compat/README.ru.md)** | Патчи поверх `MetaCubeX/mihomo` | Временный форк до апстрима |
+| **[oviron/concord](https://github.com/oviron/concord)** | `concord-net/concord` со свежими отпечатками и сборкой `.aar` для Android | Следует за апстримом |
 | **[oviron/utls](https://github.com/oviron/utls/blob/oviron/README.ru.md)** | Firefox 158, Chrome 155, фикс P-256 key share и zstd CVE | Временный форк до апстрима |
 
 ## Участие и безопасность
@@ -162,5 +176,6 @@ Flint для Android — модифицированная производная
 
 - [chen08209/FlClash](https://github.com/chen08209/FlClash) — исходная кодовая база (GPL-3.0).
 - [MetaCubeX/mihomo](https://github.com/MetaCubeX/mihomo) — ядро прокси (GPL-3.0).
+- [concord-net/concord](https://github.com/concord-net/concord) — ядро прокси (GPL-3.0).
 - [oviron/libmihomo-android](https://github.com/oviron/libmihomo-android) — нативный JNI-мост `.aar` (GPL-3.0).
 - [kr328/ClashMetaForAndroid](https://github.com/kr328/ClashMetaForAndroid) — референсные паттерны для JNI-моста Android.

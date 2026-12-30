@@ -1,6 +1,7 @@
 import 'dart:async';
 
-import 'package:flint/library/providers.dart';
+import 'package:flint/library/engine_switch.dart';
+import 'package:flint/library/model.dart';
 import 'package:flint/models/models.dart';
 import 'package:flint/providers/database.dart';
 import 'package:flint/providers/script_rollbacks.dart';
@@ -70,11 +71,9 @@ class MemoryRollbackStore implements ScriptRollbackStore {
       this.records = records;
 }
 
-class FakeLibrary extends LibraryController {
-  final resets = <String>[];
+class FakeEngineSwitch extends EngineSwitch {
+  final picks = <CorePick>[];
 
   @override
-  Future<void> resetToBundled(String label, {required bool wasRunning}) async {
-    resets.add(label);
-  }
+  Future<void> pick(CorePick pick) async => picks.add(pick);
 }

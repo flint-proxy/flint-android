@@ -25,6 +25,9 @@ class TelemetryStats(
 ) {
     enum class Flush { EMPTY, SENT, RETRY }
 
+    // The proxy core an event is counted for.
+    data class Engine(val name: String, val version: String)
+
     private var sessionId: String? = null
     private var sessionTouched = 0L
 
@@ -212,15 +215,15 @@ class TelemetryStats(
             }
         }
 
-        fun systemProps(release: ReleaseInfo, locale: String, engineVersion: String) = JsonObject().apply {
+        fun systemProps(release: ReleaseInfo, locale: String, engine: Engine) = JsonObject().apply {
             addProperty("isDebug", release.isDebug)
             addProperty("osName", "Android")
             addProperty("osVersion", release.osVersion)
             addProperty("locale", locale.take(MAX_LOCALE))
             addProperty("appVersion", release.versionName)
             addProperty("appBuildNumber", release.versionCode.toString())
-            addProperty("engineName", "mihomo")
-            addProperty("engineVersion", engineVersion)
+            addProperty("engineName", engine.name)
+            addProperty("engineVersion", engine.version)
             addProperty("sdkVersion", TelemetryEndpoints.CLIENT)
             addProperty("deviceModel", release.deviceModel)
         }

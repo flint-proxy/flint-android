@@ -10,40 +10,49 @@ import java.io.File
 // the one that runs. A selected libclash.so without DT_SONAME loads but stays unused:
 // libmihomo-jni.so's DT_NEEDED then resolves to the APK copy, so both show up in the maps.
 object LoadedCore {
-    private const val CORE_SO = "libclash.so"
-
     // {"selected": dir the loader used or null for the APK copy,
-    //  "cores": "selected" | "bundled" | other dir, per mapped libclash.so,
-    //  "failed": {"dir", "reason", "at"} of a selection that failed to load, or null}
+    //  "cores": "selected" | "bundled" | other dir, per mapped core .so,
+    //  "failed": {"label", "dir", "reason", "at"} of a selection that failed to load, or null,
+    //  "skipped": names of the servers the core left out of the config in force}
     fun describe(context: Context): String {
+        val adapter = CoreRegistry.current
         val selected = LibraryLoader.loadedFrom
         val roles = buildMap {
             put(canonical(context.applicationInfo.nativeLibraryDir), "bundled")
             selected?.let { put(canonical(it), "selected") }
         }
-        val cores = mappedCoreDirs().map { roles[it] ?: it }
+        val cores = mappedCoreDirs(adapter.coreSoName).map { roles[it] ?: it }
         return JSONObject()
+            .put("label", adapter.label)
             .put("selected", selected ?: JSONObject.NULL)
             .put("cores", JSONArray(cores))
-            .put("failed", failed(context) ?: JSONObject.NULL)
+            .put("failed", failed(context, adapter.label) ?: JSONObject.NULL)
+            .put("skipped", JSONArray(adapter.skippedNodes()))
             .toString()
     }
 
-    private fun failed(context: Context): JSONObject? = ActiveLibs.failure(context, ActiveLibs.MIHOMO)?.let {
-        JSONObject().put("dir", it.dir).put("reason", it.reason).put("at", it.at)
+    // The failure of the engine picked comes first: another one runs in its place.
+    private fun failed(context: Context, running: String): JSONObject? {
+        val picked = ActiveLibs.selectedEngine(context, ActiveLibs.defaultEngine(context))
+        return listOf(picked, running).distinct().firstNotNullOfOrNull { label ->
+            ActiveLibs.failure(context, label)?.let {
+                JSONObject().put("label", label).put("dir", it.dir).put("reason", it.reason).put("at", it.at)
+            }
+        }
     }
 
-    private fun mappedCoreDirs(): List<String> = runCatching {
-        File("/proc/self/maps").useLines { lines ->
-            lines.mapNotNull { line -> line.indexOf('/').takeIf { it >= 0 }?.let(line::substring) }
-                .map { it.removeSuffix(" (deleted)") }
-                .filter { File(it).name == CORE_SO }
-                .mapNotNull { File(it).parent }
-                .map(::canonical)
-                .distinct()
-                .toList()
-        }
-    }.getOrDefault(emptyList())
+    internal fun mappedCoreDirs(coreSoName: String, mapsFile: File = File("/proc/self/maps")): List<String> =
+        runCatching {
+            mapsFile.useLines { lines ->
+                lines.mapNotNull { line -> line.indexOf('/').takeIf { it >= 0 }?.let(line::substring) }
+                    .map { it.removeSuffix(" (deleted)") }
+                    .filter { File(it).name == coreSoName }
+                    .mapNotNull { File(it).parent }
+                    .map(::canonical)
+                    .distinct()
+                    .toList()
+            }
+        }.getOrDefault(emptyList())
 
     private fun canonical(path: String): String = runCatching { File(path).canonicalPath }.getOrDefault(path)
 }

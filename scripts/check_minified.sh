@@ -1,7 +1,9 @@
 #!/usr/bin/env bash
 # Checks a minified release build (dart setup.dart android) where R8 can break
 # it without failing the build:
-#  - the classes libmihomo-jni.so finds by name over JNI keep their names;
+#  - the classes libmihomo-jni.so and libconcord-jni.so find by name over JNI
+#    keep their names (a stable build has no Concord to fail with until the
+#    person downloads it);
 #  - AarVerifier, shrunk by the same R8 with the app's rules, still accepts the
 #    pinned wrapper and refuses broken ones.
 # Run from anywhere after the build; needs java, curl and the Gradle cache.
@@ -15,13 +17,16 @@ echo "R8 $r8_version"
 
 aar=$(find android/core/libs -name 'libmihomo-android-v*.aar' | head -1)
 [ -n "$aar" ] || { echo "::error::no pinned wrapper in android/core/libs"; exit 1; }
+concord=$(find android/core/libs -name 'libconcord-android-v*.aar' | head -1)
+[ -n "$concord" ] || { echo "::error::no pinned Concord in android/core/libs"; exit 1; }
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 unzip -p "$aar" classes.jar > "$work/wrapper.jar"
-wrapper_classes=$(unzip -Z1 "$work/wrapper.jar")
+unzip -p "$concord" classes.jar > "$work/concord.jar"
+wrapper_classes=$(unzip -Z1 "$work/wrapper.jar"; unzip -Z1 "$work/concord.jar")
 
 # JNI: every class or interface kept by name in proguard-rules.pro under
-# io.github.oviron.libmihomo is in the wrapper and mapped to itself.
+# io.github.oviron.libmihomo or libconcord is in its wrapper and mapped to itself.
 fail=0
 checked=0
 while read -r name; do
@@ -35,9 +40,9 @@ while read -r name; do
     echo "::error::$name is renamed or removed by R8"
     fail=1
   fi
-done < <(sed -En 's/^-keep (class|interface) (io\.github\.oviron\.libmihomo\.[A-Za-z0-9_$]+) .*/\2/p' \
+done < <(sed -En 's/^-keep (class|interface) (io\.github\.oviron\.lib(mihomo|concord)\.[A-Za-z0-9_$]+) .*/\2/p' \
   android/app/proguard-rules.pro)
-[ "$checked" -gt 0 ] || { echo "::error::no JNI keep rules found in proguard-rules.pro"; exit 1; }
+[ "$checked" -ge 6 ] || { echo "::error::JNI keep rules are missing in proguard-rules.pro"; exit 1; }
 [ "$fail" = 0 ] || exit 1
 
 # The R8 that built the APK, as a command-line tool.

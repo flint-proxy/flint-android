@@ -7,6 +7,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'core_version.dart';
+import 'engine_cards.dart';
 import 'logic.dart';
 import 'widgets.dart';
 
@@ -92,6 +93,8 @@ class CoreView extends ConsumerWidget {
       onReset: () => resetCore(ref),
       resetText: l.setCoreResetText,
       children: [
+        const EngineCards(),
+        const SizedBox(height: IskraSpace.s3),
         IskraCardList(
           children: [
             IskraRow(

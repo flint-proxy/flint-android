@@ -13,17 +13,18 @@ import io.github.oviron.flint.common.activeLaunchIntent
 import io.github.oviron.flint.common.appLocale
 import io.github.oviron.flint.common.isLiveUpdateSupported
 import io.github.oviron.flint.common.isPirateIconEnabled
+import io.github.oviron.flint.common.isScreenOn
 import io.github.oviron.flint.common.liveUpdateLook
 import io.github.oviron.flint.common.quickIntent
 import io.github.oviron.flint.common.screenOnFlow
 import io.github.oviron.flint.common.startForeground
 import io.github.oviron.flint.common.notificationRefreshFlow
 import io.github.oviron.flint.common.toPendingIntent
+import io.github.oviron.flint.service.CoreRegistry
 import io.github.oviron.flint.service.R
 import io.github.oviron.flint.service.RemoteService
 import io.github.oviron.flint.service.models.NotificationParams
 import io.github.oviron.flint.service.models.getSpeedTrafficText
-import io.github.oviron.libmihomo.Clash
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -45,7 +46,7 @@ data class ExtendedNotificationParams(
 
 fun NotificationParams.toExtended(pirateIcon: Boolean): ExtendedNotificationParams =
     ExtendedNotificationParams(
-        title, stopText, Clash.getSpeedTrafficText(appLocale(locale)), pirateIcon,
+        title, stopText, CoreRegistry.current.getSpeedTrafficText(appLocale(locale)), pirateIcon,
         liveUpdate, RemoteService.session.runTime,
     )
 
@@ -71,7 +72,10 @@ class NotificationModule(private val service: Service) : Module() {
         service.startForeground(build(first.toExtendedOrBlank(service.isPirateIconEnabled())))
         scope.launch {
             notificationRefreshFlow(
-                service.screenOnFlow(), RemoteService.session.notificationParams, TICK_MS
+                service.screenOnFlow(),
+                RemoteService.session.notificationParams,
+                TICK_MS,
+                isScreenInteractive = { service.isScreenOn() },
             ).map { it.toExtended(service.isPirateIconEnabled()) }
                 .distinctUntilChanged()
                 .collect { extended ->

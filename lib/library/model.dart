@@ -1,4 +1,5 @@
 const kLibMihomo = 'mihomo';
+const kLibConcord = 'concord';
 
 /// Orders wrapper versions such as `0.3.17`, `0.3.18-compat.1` and
 /// `0.3.18-full.2`: by the main-line base, then a line build after the base
@@ -8,11 +9,18 @@ int compareLibraryVersions(String a, String b) {
   final (baseB, lineB) = _splitLine(b);
   final byBase = _compareDotted(baseA, baseB);
   if (byBase != 0) return byBase;
+  // `-flint.N` follows the builds made before under other names.
+  final flintA = isFlintBuild(a), flintB = isFlintBuild(b);
+  if (flintA != flintB) return flintA ? 1 : -1;
   if (lineA.isEmpty || lineB.isEmpty) {
     return (lineA.isEmpty ? 0 : 1) - (lineB.isEmpty ? 0 : 1);
   }
   return _compareDotted(lineA, lineB);
 }
+
+/// Whether [version] is `<upstream>-flint.<n>`, as every core is named since
+/// Flint 1.1; the older names are no longer offered for download.
+bool isFlintBuild(String version) => version.contains('-flint.');
 
 (String, String) _splitLine(String version) {
   final dash = version.indexOf('-');
@@ -35,7 +43,11 @@ int _compareDotted(String a, String b) {
   return pa.length.compareTo(pb.length);
 }
 
-String repoFor(String label) => 'oviron/libmihomo-android';
+String repoFor(String label) =>
+    label == kLibConcord ? 'oviron/concord' : 'oviron/libmihomo-android';
+
+/// The engine as its authors write it.
+String engineName(String label) => label == kLibConcord ? 'Concord' : 'mihomo';
 
 // A wrapper release as advertised by its metadata.json GitHub release asset.
 class LibraryRelease {
@@ -49,6 +61,7 @@ class LibraryRelease {
   final String ascUrl;
   final String sigUrl;
   final String sha256;
+  final int sizeBytes; // of the .aar, 0 when unknown
 
   const LibraryRelease({
     required this.label,
@@ -61,7 +74,35 @@ class LibraryRelease {
     required this.ascUrl,
     required this.sigUrl,
     required this.sha256,
+    this.sizeBytes = 0,
   });
+
+  /// The Concord this app was built with, which the stable APK downloads
+  /// instead of carrying: known without asking GitHub, down to its SHA-256.
+  factory LibraryRelease.concord({
+    required String version,
+    required String sha256,
+    required int sizeBytes,
+    required int bridgeAbi,
+    required String deviceAbi,
+  }) {
+    final aar =
+        'https://github.com/${repoFor(kLibConcord)}/releases/download/'
+        'v$version/libconcord-android-v$version.aar';
+    return LibraryRelease(
+      label: kLibConcord,
+      version: version,
+      coreName: kLibConcord,
+      coreVersion: 'v$version',
+      bridgeAbi: bridgeAbi,
+      abis: [deviceAbi],
+      aarUrl: aar,
+      ascUrl: '$aar.asc',
+      sigUrl: '$aar.sig',
+      sha256: sha256,
+      sizeBytes: sizeBytes,
+    );
+  }
 
   bool compatibleWith({required int? expectedAbi, required String deviceAbi}) =>
       expectedAbi != null &&
@@ -74,19 +115,26 @@ class InstalledLibrary {
   final String version;
   final String dir;
   final int sizeBytes;
+  final int? bridgeAbi; // null for a core installed before it was recorded
 
   const InstalledLibrary({
     required this.label,
     required this.version,
     required this.dir,
     required this.sizeBytes,
+    this.bridgeAbi,
   });
+
+  /// Whether this app can load it: an app update may speak another bridge.
+  bool fits(int? expectedAbi) =>
+      bridgeAbi == null || expectedAbi == null || bridgeAbi == expectedAbi;
 
   factory InstalledLibrary.fromMap(Map<String, dynamic> m) => InstalledLibrary(
     label: m['label'] as String,
     version: m['version'] as String,
     dir: m['dir'] as String,
     sizeBytes: (m['sizeBytes'] as num?)?.toInt() ?? 0,
+    bridgeAbi: (m['bridgeAbi'] as num?)?.toInt(),
   );
 }
 
@@ -94,17 +142,25 @@ class InstalledLibrary {
 enum RunningCoreSource { selected, bundled, unknown }
 
 // A selected core :remote could not load: it dropped the selection and ran the
-// APK copy. Kept until the user picks a core again or dismisses it.
+// APK copy, or mihomo in place of Concord. Kept until the user picks a core
+// again or dismisses it.
 class CoreLoadFailure {
-  final String dir;
+  final String label;
+  final String dir; // empty for a core with no folder of its own
   final String reason;
   final DateTime? at;
 
-  const CoreLoadFailure({required this.dir, required this.reason, this.at});
+  const CoreLoadFailure({
+    this.label = kLibMihomo,
+    required this.dir,
+    required this.reason,
+    this.at,
+  });
 
   factory CoreLoadFailure.fromMap(Map<String, dynamic> m) {
     final at = (m['at'] as num?)?.toInt();
     return CoreLoadFailure(
+      label: m['label'] as String? ?? kLibMihomo,
       dir: m['dir'] as String? ?? '',
       reason: m['reason'] as String? ?? '',
       at: at == null ? null : DateTime.fromMillisecondsSinceEpoch(at),
@@ -115,25 +171,34 @@ class CoreLoadFailure {
 }
 
 class RunningCore {
+  final String label;
   final String? selectedDir; // dir the loader used; null = the APK copy
   final List<String>
   cores; // per mapped libclash.so: selected, bundled or a dir
   final CoreLoadFailure? loadFailure;
+  final List<String> skippedNodes; // servers the core left out of the config
 
   const RunningCore({
+    this.label = kLibMihomo,
     required this.selectedDir,
     required this.cores,
     this.loadFailure,
+    this.skippedNodes = const [],
   });
 
   factory RunningCore.fromMap(Map<String, dynamic> m) {
     final failed = m['failed'];
+    final rawLabel = m['label'] as String?;
     return RunningCore(
+      label: rawLabel != null && rawLabel.isNotEmpty ? rawLabel : kLibMihomo,
       selectedDir: m['selected'] as String?,
       cores: (m['cores'] as List? ?? const []).map((e) => '$e').toList(),
       loadFailure: failed is Map
           ? CoreLoadFailure.fromMap(failed.cast<String, dynamic>())
           : null,
+      skippedNodes: (m['skipped'] as List? ?? const [])
+          .map((e) => '$e')
+          .toList(),
     );
   }
 
@@ -147,6 +212,11 @@ class RunningCore {
     return RunningCoreSource.unknown;
   }
 
+  /// The engine that was picked but did not load, so this one runs instead.
+  String? get replaces => loadFailure != null && loadFailure!.label != label
+      ? loadFailure!.label
+      : null;
+
   bool get selectionFailed =>
       selectedDir != null && source != RunningCoreSource.selected;
 }
@@ -156,4 +226,40 @@ String libVersionFromDir(String dir) {
   final name = dir.split('/').last;
   final sep = name.indexOf('-v');
   return sep > 0 ? 'v${name.substring(sep + 2)}' : name;
+}
+
+/// The core to run: an engine, and the folder of the version downloaded for it,
+/// null for the copy in the APK.
+class CorePick {
+  final String label;
+  final String? dir;
+
+  const CorePick(this.label, [this.dir]);
+
+  @override
+  bool operator ==(Object other) =>
+      other is CorePick && other.label == label && other.dir == dir;
+
+  @override
+  int get hashCode => Object.hash(label, dir);
+
+  @override
+  String toString() => dir == null
+      ? engineName(label)
+      : '${engineName(label)} '
+            '${libVersionFromDir(dir!)}';
+}
+
+/// A core that was picked did not run, or the tunnel did not come up with it.
+class CoreDidNotStart implements Exception {
+  final CorePick pick;
+  final String reason;
+
+  /// The core before is back, with the tunnel if that ran.
+  final bool restored;
+
+  const CoreDidNotStart(this.pick, this.reason, {required this.restored});
+
+  @override
+  String toString() => '$pick: $reason';
 }

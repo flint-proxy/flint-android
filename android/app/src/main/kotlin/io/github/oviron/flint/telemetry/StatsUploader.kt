@@ -4,6 +4,7 @@ import android.content.Context
 import android.net.ConnectivityManager
 import android.net.Network
 import io.github.oviron.flint.BuildConfig
+import io.github.oviron.flint.common.ActiveLibs
 import io.github.oviron.flint.common.Logger
 import io.github.oviron.flint.common.telemetry.TelemetryConsent
 import io.github.oviron.flint.common.telemetry.TelemetryEndpoints
@@ -41,9 +42,14 @@ object StatsUploader {
     @Volatile
     private var stats: TelemetryStats? = null
 
-    // The core the person runs; app_open says it, the bundled one until then.
-    @Volatile
-    private var engineVersion = BuildConfig.BUNDLED_MIHOMO_VERSION
+    // The core :remote loaded last, or the selected one before it loaded any.
+    private fun engine(context: Context): TelemetryStats.Engine {
+        val running = ActiveLibs.running(context)
+        val label = running?.label ?: ActiveLibs.selectedEngine(context, ActiveLibs.defaultEngine(context))
+        val bundled =
+            if (label == ActiveLibs.CONCORD) BuildConfig.BUNDLED_CONCORD_VERSION else BuildConfig.BUNDLED_MIHOMO_VERSION
+        return TelemetryStats.Engine(label, running?.downloadedVersion ?: bundled)
+    }
 
     // Once per process: the uploader, and the network callback that wakes it,
     // live as long as the process does, so the callback is never unregistered.
@@ -55,7 +61,7 @@ object StatsUploader {
             queue = TelemetryFiles.statsQueue(app, TelemetryFiles.MAIN),
             statsOn = { TelemetryConsent.read(app).statsOn },
             systemProps = {
-                TelemetryStats.systemProps(Telemetry.release, Locale.getDefault().toLanguageTag(), engineVersion)
+                TelemetryStats.systemProps(Telemetry.release, Locale.getDefault().toLanguageTag(), engine(app))
             },
             // Resolved at every send: a moved endpoint is used at once.
             send = { body -> TelemetryStats.post(body, TelemetryEndpoints.current(app)) },
@@ -73,7 +79,6 @@ object StatsUploader {
     }
 
     fun track(name: String, props: Map<String, Any?>) {
-        (props["core_version"] as? String)?.takeIf { it.isNotEmpty() }?.let { engineVersion = it }
         val target = stats ?: return
         scope.launch {
             target.track(name, props)

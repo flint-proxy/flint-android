@@ -1,29 +1,10 @@
 import 'dart:async';
 
+import 'package:flint/common/preferences.dart';
 import 'package:flint/library/library_plugin.dart';
 import 'package:flint/library/model.dart';
 import 'package:flint/plugins/service.dart';
 import 'package:flutter/foundation.dart';
-
-// Applies a core-version selection by recycling the :remote process so the new
-// .so is loaded by a fresh onCreate. [dir] null means reset to the APK-bundled
-// default (clears the active pointer). When [wasRunning] the VPN is gracefully
-// stopped before the kill (so no foreground tunnel is orphaned) and restarted
-// with the new core. swapInProgress suppresses the kill's disconnect-as-crash.
-Future<void> applyLibrarySelection({
-  required String label,
-  required String? dir,
-  required bool wasRunning,
-  required CoreRecycle recycle,
-}) async {
-  if (service == null) return;
-  if (dir == null) {
-    await LibraryPlugin.instance.clearActive(label);
-  } else {
-    await LibraryPlugin.instance.setActive(label, dir);
-  }
-  await recycleRemote(wasRunning: wasRunning, recycle: recycle);
-}
 
 /// What a recycle of the :remote process has the app do: [stop] the tunnel
 /// before the old process goes, and [restartCore] once the new one is up,
@@ -38,15 +19,19 @@ typedef CoreRecycle = ({
 /// replaced under a running one (it keeps the file it loaded). With
 /// [wasRunning] the VPN is stopped first, so no foreground tunnel is
 /// orphaned, and started again; the profile is applied either way.
+/// Until [keepsWish] is off, an app that dies meanwhile starts the tunnel at its
+/// next launch; with it on, the caller ends that once it knows the outcome.
 /// [via] stands in for the app's service in tests, where there is none.
 Future<void> recycleRemote({
   required bool wasRunning,
   required CoreRecycle recycle,
+  bool keepsWish = false,
   @visibleForTesting Service? via,
 }) async {
   final svc = via ?? service;
   if (svc == null) return;
   if (wasRunning) {
+    await preferences.setTunnelToResume(true);
     await recycle.stop();
   }
   // Only the deliberate kill reads as intentional: a crash of the new core
@@ -63,6 +48,7 @@ Future<void> recycleRemote({
   // Reconnect and init it the way a core restart does, which also restarts
   // the tunnel.
   await recycle.restartCore(wasRunning);
+  if (wasRunning && !keepsWish) await preferences.setTunnelToResume(false);
 }
 
 // Keeps the [keep] newest installed versions per label plus the active one;

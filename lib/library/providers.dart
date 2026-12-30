@@ -5,7 +5,10 @@ import 'package:flint/library/library_plugin.dart';
 import 'package:flint/library/model.dart';
 import 'package:flint/library/releases_client.dart';
 import 'package:flint/library/swap.dart';
+import 'package:flint/providers/core_failure.dart';
+import 'package:flint/providers/profile_refusal.dart';
 import 'package:flint/providers/providers.dart';
+import 'package:dio/dio.dart' show CancelToken;
 import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:path_provider/path_provider.dart';
@@ -21,6 +24,31 @@ final libraryDeviceAbiProvider = FutureProvider<String>(
 final libraryBundledVersionsProvider = FutureProvider<Map<String, String>>(
   (ref) => LibraryPlugin.instance.bundledVersions(),
 );
+
+final selectedEngineProvider = FutureProvider<String>(
+  (ref) => LibraryPlugin.instance.selectedEngine(),
+);
+
+/// Which core label UI screens and Home notices should target: the running
+/// core when connected, otherwise the selected engine when available.
+String activeCoreLabel({
+  required RunningCore? running,
+  String? selectedEngine,
+}) => running?.label ?? selectedEngine ?? kLibMihomo;
+
+/// The Concord this app offers to download; null in a build made without one.
+final concordReleaseProvider = FutureProvider<LibraryRelease?>((ref) async {
+  final pinned = await LibraryPlugin.instance.pinnedConcord();
+  final abi = (await ref.watch(libraryExpectedAbiProvider.future))[kLibConcord];
+  if (pinned.version.isEmpty || abi == null) return null;
+  return LibraryRelease.concord(
+    version: pinned.version,
+    sha256: pinned.sha256,
+    sizeBytes: pinned.sizeBytes,
+    bridgeAbi: abi,
+    deviceAbi: await ref.watch(libraryDeviceAbiProvider.future),
+  );
+});
 
 final installedLibrariesProvider = FutureProvider<List<InstalledLibrary>>(
   (ref) => LibraryPlugin.instance.listInstalled(),
@@ -58,21 +86,39 @@ class LibraryController extends Notifier<void> {
   @override
   void build() {}
 
-  Future<void> downloadAndInstall(LibraryRelease rel) {
+  Future<void> downloadAndInstall(
+    LibraryRelease rel, {
+    void Function(int received, int total)? onProgress,
+    CancelToken? cancelToken,
+  }) {
     final key = '${rel.label}-v${rel.version}';
     // Held until the cleanup of [fetchAndInstall] is over. The callback
     // must not return the removed future: whenComplete would wait for it.
-    return _installs[key] ??= fetchAndInstall(rel).whenComplete(() {
-      _installs.remove(key);
-    });
+    return _installs[key] ??=
+        fetchAndInstall(
+          rel,
+          onProgress: onProgress,
+          cancelToken: cancelToken,
+        ).whenComplete(() {
+          _installs.remove(key);
+        });
   }
 
   /// Downloads [rel], installs it and clears its temporary files.
   @visibleForTesting
-  Future<void> fetchAndInstall(LibraryRelease rel) async {
+  Future<void> fetchAndInstall(
+    LibraryRelease rel, {
+    void Function(int received, int total)? onProgress,
+    CancelToken? cancelToken,
+  }) async {
     final tmp = (await getTemporaryDirectory()).path;
     try {
-      final files = await ReleasesClient().download(rel, tmp);
+      final files = await ReleasesClient().download(
+        rel,
+        tmp,
+        onProgress: onProgress,
+        cancelToken: cancelToken,
+      );
       await LibraryPlugin.instance.installFromAar(
         aarPath: files.aar,
         ascPath: files.asc,
@@ -80,6 +126,7 @@ class LibraryController extends Notifier<void> {
         sha256: rel.sha256,
         label: rel.label,
         version: rel.version,
+        bridgeAbi: rel.bridgeAbi,
       );
     } finally {
       await ReleasesClient.discard(rel, tmp);
@@ -87,39 +134,134 @@ class LibraryController extends Notifier<void> {
     ref.invalidate(installedLibrariesProvider);
   }
 
-  // Throws when the new :remote does not run the selected core, so the
-  // picker reports it instead of showing the selection as done.
-  Future<void> switchTo(
-    InstalledLibrary lib, {
-    required bool wasRunning,
-  }) async {
-    await applyLibrarySelection(
-      label: lib.label,
-      dir: lib.dir,
-      wasRunning: wasRunning,
-      recycle: ref.read(runControllerProvider).coreRecycle,
-    );
-    await gcInstalledLibraries(lib.label);
-    ref.invalidate(installedLibrariesProvider);
-    ref.invalidate(activeLibraryDirsProvider);
-    ref.invalidate(runningCoreProvider);
-    final running = await ref.read(runningCoreProvider.future);
-    if (running?.source != RunningCoreSource.selected) {
-      final failure = running?.loadFailure;
-      throw failure != null
-          ? '${appLocalizations.libLoadFailed(failure.version)}: ${failure.reason}'
-          : appLocalizations.libNotAttached(libVersionFromDir(lib.dir));
+  /// Runs [next] from now on, in a fresh core process. When it does not run, or
+  /// the tunnel does not come up with it, the core before is brought back and
+  /// [CoreDidNotStart] says why.
+  Future<void> change(CorePick next, {required bool wasRunning}) async {
+    final before = await inUse();
+    try {
+      final reason = await _tryRun(next, wasRunning: wasRunning);
+      if (reason == null) return;
+      commonPrint.log('$next did not start: $reason');
+      final back =
+          await _runsAlready(before, wasRunning: wasRunning) ||
+          await _tryRun(before, wasRunning: wasRunning) == null;
+      throw CoreDidNotStart(next, reason, restored: back);
+    } finally {
+      if (wasRunning) await preferences.setTunnelToResume(false);
+      ref.invalidate(selectedEngineProvider);
+      ref.invalidate(activeLibraryDirsProvider);
+      ref.invalidate(installedLibrariesProvider);
+      ref.invalidate(runningCoreProvider);
     }
   }
 
-  Future<void> resetToBundled(String label, {required bool wasRunning}) async {
-    await applyLibrarySelection(
-      label: label,
-      dir: null,
-      wasRunning: wasRunning,
-      recycle: ref.read(runControllerProvider).coreRecycle,
-    );
-    ref.invalidate(activeLibraryDirsProvider);
+  // Whatever goes wrong once the pick is written is a core that did not start.
+  Future<String?> _tryRun(CorePick pick, {required bool wasRunning}) async {
+    try {
+      await _pick(pick);
+      await recycle(wasRunning: wasRunning);
+    } catch (e) {
+      return errorText(e);
+    }
+    return _failure(pick, wasRunning: wasRunning);
+  }
+
+  // Its stand-in may be the core before, with the tunnel up: then only the pick
+  // is written.
+  Future<bool> _runsAlready(CorePick pick, {required bool wasRunning}) async {
+    if (await _failure(pick, wasRunning: wasRunning) != null) return false;
+    try {
+      await _pick(pick);
+      return true;
+    } catch (e) {
+      commonPrint.log('$pick not written: ${errorText(e)}');
+      return false;
+    }
+  }
+
+  Future<String?> _failure(CorePick pick, {required bool wasRunning}) async {
+    try {
+      return await failureOf(pick, wasRunning: wasRunning);
+    } catch (e) {
+      return errorText(e);
+    }
+  }
+
+  /// The core to come back to: the one that runs, which is not the one picked
+  /// when that did not load; the one picked while none runs.
+  @visibleForTesting
+  Future<CorePick> inUse() async {
+    if (ref.read(coreStatusProvider) == CoreStatus.connected) {
+      final running = await LibraryPlugin.instance.runningCore();
+      // By what is mapped: a selected copy may have loaded and stayed unused.
+      switch (running?.source) {
+        case RunningCoreSource.bundled:
+          return CorePick(running!.label);
+        case RunningCoreSource.selected:
+          return CorePick(running!.label, running.selectedDir);
+        case RunningCoreSource.unknown || null:
+      }
+    }
+    final label = await LibraryPlugin.instance.selectedEngine();
+    return CorePick(label, (await LibraryPlugin.instance.activeDirs())[label]);
+  }
+
+  // Written with the failures of an earlier pick forgotten.
+  Future<void> _pick(CorePick pick) async {
+    final plugin = LibraryPlugin.instance;
+    if (pick.dir case final dir?) {
+      await plugin.setActive(pick.label, dir);
+    } else {
+      await plugin.clearActive(pick.label);
+    }
+    await plugin.setSelectedEngine(pick.label);
+  }
+
+  @visibleForTesting
+  Future<void> recycle({required bool wasRunning}) => recycleRemote(
+    wasRunning: wasRunning,
+    recycle: ref.read(runControllerProvider).coreRecycle,
+    keepsWish: true,
+  );
+
+  /// Why [pick] is not what runs now; null when it is, and the tunnel with it
+  /// if it ran and is still wanted.
+  @visibleForTesting
+  Future<String?> failureOf(CorePick pick, {required bool wasRunning}) async {
+    if (ref.read(coreStatusProvider) != CoreStatus.connected) {
+      return ref.read(coreFailureProvider) ??
+          appLocalizations.coreServiceDisconnected;
+    }
+    ref.invalidate(runningCoreProvider);
+    final running = await ref.read(runningCoreProvider.future);
+    if (running == null) return appLocalizations.libRunningUnknown;
+    final source = pick.dir == null
+        ? RunningCoreSource.bundled
+        : RunningCoreSource.selected;
+    if (running.label != pick.label ||
+        running.selectedDir != pick.dir ||
+        running.source != source) {
+      return running.loadFailure?.reason ??
+          appLocalizations.libNotAttached('$pick');
+    }
+    if (wasRunning &&
+        !ref.read(isStartProvider) &&
+        ref.read(runControllerProvider).wantsOn) {
+      return ref.read(profileApplyResultProvider)?.failure ??
+          ref.read(coreFailureProvider) ??
+          appLocalizations.setEngineNoTunnel;
+    }
+    return null;
+  }
+
+  /// Makes the engine that runs in place of the picked one the picked one.
+  Future<void> keepRunning(RunningCore running) async {
+    await LibraryPlugin.instance.setSelectedEngine(running.label);
+    if (running.replaces case final failed?) {
+      await LibraryPlugin.instance.clearLoadFailure(failed);
+    }
+    ref.invalidate(selectedEngineProvider);
     ref.invalidate(runningCoreProvider);
   }
 
@@ -129,6 +271,12 @@ class LibraryController extends Notifier<void> {
   }
 
   Future<void> delete(InstalledLibrary lib) async {
+    // Still the pick of an engine that is not in use.
+    final active = await LibraryPlugin.instance.activeDirs();
+    if (active[lib.label] == lib.dir) {
+      await LibraryPlugin.instance.clearActive(lib.label);
+      ref.invalidate(activeLibraryDirsProvider);
+    }
     await LibraryPlugin.instance.deleteInstalled(lib.dir);
     ref.invalidate(installedLibrariesProvider);
   }

@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flint/common/common.dart';
 import 'package:flint/enum/enum.dart';
+import 'package:flint/library/engine_switch.dart';
 import 'package:flint/library/model.dart';
 import 'package:flint/library/providers.dart';
 import 'package:flint/providers/applied_port_auth.dart';
@@ -107,7 +108,7 @@ void main() {
 
   group('Core version', () {
     testWidgets('⋮ «Reset» asks once', (tester) async {
-      final library = FakeLibrary();
+      final change = FakeEngineSwitch();
       await pumpSettings(
         tester,
         const CoreVersionView(),
@@ -115,9 +116,7 @@ void main() {
           activeLibraryDirsProvider: activeLibraryDirsProvider.overrideWith(
             (_) async => const {kLibMihomo: '/libs/mihomo-v0.3.15'},
           ),
-          libraryControllerProvider: libraryControllerProvider.overrideWith(
-            () => library,
-          ),
+          engineSwitchProvider: engineSwitchProvider.overrideWith(() => change),
         },
       );
       await tester.tap(findTooltip('More'));
@@ -127,7 +126,7 @@ void main() {
       await tester.tap(find.text('Reset').last);
       await tester.pumpAndSettle();
       expect(find.text('Switch core version'), findsNothing);
-      expect(library.resets, [kLibMihomo]);
+      expect(change.picks, [const CorePick(kLibMihomo)]);
     });
 
     testWidgets('no releases say so instead of an empty card', (tester) async {

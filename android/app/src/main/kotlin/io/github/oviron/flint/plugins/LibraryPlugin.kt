@@ -11,7 +11,7 @@ import io.flutter.embedding.engine.plugins.FlutterPlugin
 import io.flutter.plugin.common.MethodCall
 import io.flutter.plugin.common.MethodChannel
 import io.flutter.plugin.common.MethodChannel.Result
-import io.github.oviron.libmihomo.Clash
+import io.github.oviron.flint.service.CoreRegistry
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -35,6 +35,9 @@ private object LibraryMethod {
     const val CLEAR_LOAD_FAILURE = "clearLoadFailure"
     const val DELETE_INSTALLED = "deleteInstalled"
     const val RUNNING_CORE = "runningCore"
+    const val SELECTED_ENGINE = "selectedEngine"
+    const val SET_SELECTED_ENGINE = "setSelectedEngine"
+    const val PINNED_CONCORD = "pinnedConcord"
 }
 
 class LibraryPlugin : FlutterPlugin, MethodChannel.MethodCallHandler {
@@ -58,11 +61,20 @@ class LibraryPlugin : FlutterPlugin, MethodChannel.MethodCallHandler {
         when (call.method) {
             LibraryMethod.EXPECTED_BRIDGE_ABI -> result.success(
                 mapOf(
-                    ActiveLibs.MIHOMO to Clash.EXPECTED_BRIDGE_ABI,
+                    ActiveLibs.MIHOMO to CoreRegistry.forLabel(ActiveLibs.MIHOMO).expectedBridgeAbi,
+                    ActiveLibs.CONCORD to CoreRegistry.forLabel(ActiveLibs.CONCORD).expectedBridgeAbi,
                 )
             )
 
             LibraryMethod.BUNDLED_VERSIONS -> result.success(bundledVersions())
+
+            LibraryMethod.PINNED_CONCORD -> result.success(
+                mapOf(
+                    "version" to BuildConfig.CONCORD_VERSION,
+                    "sha256" to BuildConfig.CONCORD_SHA256,
+                    "sizeBytes" to BuildConfig.CONCORD_AAR_BYTES,
+                )
+            )
 
             LibraryMethod.DEVICE_ABI ->
                 result.success(Build.SUPPORTED_ABIS.firstOrNull() ?: "")
@@ -70,10 +82,10 @@ class LibraryPlugin : FlutterPlugin, MethodChannel.MethodCallHandler {
             LibraryMethod.LIST_INSTALLED -> result.success(listInstalled())
 
             LibraryMethod.ACTIVE_DIRS -> result.success(
-                mapOf(
-                    ActiveLibs.MIHOMO to
-                        ActiveLibs.dirFor(applicationContext, ActiveLibs.MIHOMO, ActiveLibs.MIHOMO_SO),
-                )
+                listOf(ActiveLibs.MIHOMO, ActiveLibs.CONCORD).associateWith { label ->
+                    val core = CoreRegistry.forLabel(label)
+                    ActiveLibs.dirFor(applicationContext, label, core.requiredSo, core.expectedBridgeAbi)
+                }
             )
 
             LibraryMethod.SET_ACTIVE -> written(result) {
@@ -99,6 +111,23 @@ class LibraryPlugin : FlutterPlugin, MethodChannel.MethodCallHandler {
                 withContext(Dispatchers.Main) { result.success(info) }
             }
 
+            LibraryMethod.SELECTED_ENGINE -> scope.launch {
+                val engine =
+                    ActiveLibs.selectedEngine(applicationContext, ActiveLibs.defaultEngine(applicationContext))
+                withContext(Dispatchers.Main) { result.success(engine) }
+            }
+
+            LibraryMethod.SET_SELECTED_ENGINE -> {
+                val label = call.argument<String>("label")
+                if (label != ActiveLibs.CONCORD && label != ActiveLibs.MIHOMO) {
+                    result.error("invalid_arg", "Unknown core label: $label", null)
+                } else {
+                    written(result) {
+                        ActiveLibs.setSelectedEngine(applicationContext, label)
+                    }
+                }
+            }
+
             LibraryMethod.DELETE_INSTALLED -> {
                 val ok = runCatching { File(call.argument<String>("dir")!!).deleteRecursively() }
                     .getOrDefault(false)
@@ -116,10 +145,11 @@ class LibraryPlugin : FlutterPlugin, MethodChannel.MethodCallHandler {
         val sha = call.argument<String>("sha256")!!
         val label = call.argument<String>("label")!!
         val version = call.argument<String>("version")!!
+        val bridgeAbi = call.argument<Int>("bridgeAbi")!!
         scope.launch {
             try {
                 val abi = Build.SUPPORTED_ABIS.firstOrNull() ?: error("no supported ABI")
-                val requiredSo = ActiveLibs.MIHOMO_SO
+                val requiredSo = ActiveLibs.requiredSoFor(label)
                 val dir = AarInstaller.install(
                     applicationContext,
                     AarInstaller.InstallSpec(
@@ -128,6 +158,7 @@ class LibraryPlugin : FlutterPlugin, MethodChannel.MethodCallHandler {
                         expectedSha256 = sha,
                         abi = abi,
                         requiredSo = requiredSo,
+                        bridgeAbi = bridgeAbi,
                         dirName = "$label-v$version",
                         version = version,
                         sig = File(sigPath),
@@ -151,7 +182,7 @@ class LibraryPlugin : FlutterPlugin, MethodChannel.MethodCallHandler {
     }
 
     // Only cores that can be loaded count as installed (ActiveLibs.installed).
-    private fun listInstalled(): List<Map<String, Any>> {
+    private fun listInstalled(): List<Map<String, Any?>> {
         return ActiveLibs.installed(applicationContext)
             .mapNotNull { d ->
                 val sep = d.name.indexOf("-v")
@@ -160,6 +191,7 @@ class LibraryPlugin : FlutterPlugin, MethodChannel.MethodCallHandler {
                     "label" to d.name.substring(0, sep),
                     "version" to d.name.substring(sep + 2),
                     "dir" to d.absolutePath,
+                    "bridgeAbi" to ActiveLibs.bridgeAbi(applicationContext, d),
                     "sizeBytes" to d.walkTopDown().filter { it.isFile }.map { it.length() }.sum(),
                 )
             }
@@ -167,5 +199,8 @@ class LibraryPlugin : FlutterPlugin, MethodChannel.MethodCallHandler {
 
     private fun bundledVersions(): Map<String, String> = buildMap {
         put(ActiveLibs.MIHOMO, BuildConfig.BUNDLED_MIHOMO_VERSION)
+        if (BuildConfig.BUNDLED_CONCORD_VERSION.isNotEmpty()) {
+            put(ActiveLibs.CONCORD, BuildConfig.BUNDLED_CONCORD_VERSION)
+        }
     }
 }

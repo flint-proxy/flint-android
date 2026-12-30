@@ -2,10 +2,10 @@ import 'dart:async';
 
 import 'package:flint/controllers/run_controller.dart';
 import 'package:flint/common/active_polling.dart';
-import 'package:flint/ui/ui_host.dart';
 import 'package:flint/common/common.dart';
 import 'package:flint/enum/enum.dart';
 import 'package:flint/l10n/l10n.dart';
+import 'package:flint/library/engine_switch.dart';
 import 'package:flint/library/model.dart';
 import 'package:flint/library/providers.dart';
 import 'package:flint/providers/core_failure.dart';
@@ -40,7 +40,12 @@ class CoreFailedCard extends ConsumerWidget {
       return const SizedBox.shrink();
     }
     final l10n = AppLocalizations.of(context);
-    final downloaded = ref.watch(activeLibraryDirsProvider).value?[kLibMihomo];
+    final label = activeCoreLabel(
+      running: ref.watch(runningCoreProvider).value,
+      selectedEngine: ref.watch(selectedEngineProvider).value,
+    );
+    final downloaded = ref.watch(activeLibraryDirsProvider).value?[label];
+    final concord = label == kLibConcord;
     return EventCard(
       kind: EventKind.error,
       title: l10n.homeCoreFailedTitle,
@@ -56,19 +61,20 @@ class CoreFailedCard extends ConsumerWidget {
           onPressed: () =>
               unawaited(ref.read(runControllerProvider).restartCore()),
         ),
-        if (downloaded != null)
+        if (concord)
+          EventAction(
+            label: l10n.setEngineUse(engineName(kLibMihomo)),
+            variant: IskraButtonVariant.text,
+            onPressed: () => unawaited(
+              ref.read(engineSwitchProvider.notifier).use(kLibMihomo),
+            ),
+          )
+        else if (downloaded != null)
           EventAction(
             label: l10n.homeCoreResetBundled,
             variant: IskraButtonVariant.text,
             onPressed: () => unawaited(
-              uiHost.safeRun(
-                () => ref
-                    .read(libraryControllerProvider.notifier)
-                    .resetToBundled(
-                      kLibMihomo,
-                      wasRunning: ref.read(isStartProvider),
-                    ),
-              ),
+              ref.read(engineSwitchProvider.notifier).pick(CorePick(label)),
             ),
           ),
       ],
@@ -137,7 +143,8 @@ class _PortTakenReportState extends ConsumerState<_PortTakenReport>
   }
 }
 
-/// A downloaded core that did not load, so another one runs.
+/// A core that did not load, so another one runs: a downloaded version, or
+/// Concord with mihomo in its place.
 class CoreProblemCard extends ConsumerWidget {
   const CoreProblemCard({super.key});
 
@@ -149,27 +156,38 @@ class CoreProblemCard extends ConsumerWidget {
     final l10n = AppLocalizations.of(context);
     final bundled =
         (ref.watch(libraryBundledVersionsProvider).value ??
-        const {})[kLibMihomo];
+        const {})[running.label];
     return EventCard(
       kind: EventKind.warning,
       title: problem.title,
       text: [
-        '${l10n.libRunning}: ${runningCoreLabel(running, bundled)}',
+        if (running.replaces != null)
+          l10n.setEngineRunsInstead(engineName(running.label))
+        else
+          '${l10n.libRunning}: ${runningCoreVersion(running, bundled)}',
         ?problem.detail,
       ].join('\n'),
       actions: [
         EventAction(
           label: l10n.homeCoreOpen,
-          onPressed: () => IskraRoutes.openCoreVersion(context),
+          onPressed: () => IskraRoutes.openCore(context),
         ),
-        if (running.loadFailure != null)
+        if (running.replaces != null)
+          EventAction(
+            label: l10n.setEngineStay(engineName(running.label)),
+            variant: IskraButtonVariant.text,
+            onPressed: () => unawaited(
+              ref.read(engineSwitchProvider.notifier).stay(running),
+            ),
+          )
+        else if (running.loadFailure != null)
           EventAction(
             label: l10n.actionClose,
             variant: IskraButtonVariant.text,
             onPressed: () => unawaited(
               ref
                   .read(libraryControllerProvider.notifier)
-                  .dismissLoadFailure(kLibMihomo),
+                  .dismissLoadFailure(running.label),
             ),
           ),
       ],

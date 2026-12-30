@@ -40,7 +40,7 @@ final _screens = <String, (Widget, String)>{
   'sniffer': (const SnifferView(), 'Распознавание сайтов'),
   'sniffer-more': (const SnifferMoreView(), 'Точнее'),
   'core': (const CoreView(), 'Ядро'),
-  'core-version': (const CoreVersionView(), 'Версия ядра'),
+  'core-version': (const CoreVersionView(), 'Версии mihomo'),
   'geodata': (const GeodataView(), 'Гео-базы'),
   'global-rules': (const GlobalRulesView(), 'Правила для всех профилей'),
   'scripts': (const ScriptsSettingsView(), 'Скрипты'),

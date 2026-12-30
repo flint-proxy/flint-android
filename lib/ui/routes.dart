@@ -16,7 +16,7 @@ import 'package:flint/ui/screens/editor/profile/nodes_screen.dart';
 import 'package:flint/ui/screens/editor/profile/override_screen.dart';
 import 'package:flint/ui/screens/editor/profile/yaml_screen.dart';
 import 'package:flint/ui/screens/home/profiles_sheet.dart';
-import 'package:flint/ui/screens/settings/core_version.dart';
+import 'package:flint/ui/screens/settings/core.dart';
 import 'package:flint/ui/screens/settings/logging.dart';
 import 'package:flint/ui/screens/settings/net_rules.dart';
 import 'package:flint/ui/screens/settings/scripts.dart';
@@ -55,8 +55,8 @@ abstract final class IskraRoutes {
       BaseNavigator.push<void>(context, const WorkModeView());
 
   /// Settings › Core › Core version.
-  static Future<void> openCoreVersion(BuildContext context) =>
-      BaseNavigator.push<void>(context, const CoreVersionView());
+  static Future<void> openCore(BuildContext context) =>
+      BaseNavigator.push<void>(context, const CoreView());
 
   /// Settings › Logging.
   static Future<void> openLogging(BuildContext context) =>

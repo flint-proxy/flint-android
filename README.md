@@ -4,7 +4,7 @@
 
 # Flint for Android
 
-**Open-source Android proxy client powered by mihomo via native JNI — no ads, nothing sent without your consent.** Crash reports and usage statistics are opt-in and go to our own server; see [PRIVACY.md](PRIVACY.md).
+**Open-source Android proxy client with a choice of two cores, mihomo and Concord — no ads, nothing sent without your consent.** Crash reports and usage statistics are opt-in and go to our own server; see [PRIVACY.md](PRIVACY.md).
 
 **English** · [Русский](README.ru.md)
 
@@ -12,7 +12,7 @@
   <a href="https://github.com/oviron/flint-android/releases/latest"><img src="https://img.shields.io/github/v/release/oviron/flint-android?style=flat-square&color=FF6B00&logo=github" alt="Latest Release"></a>
   <a href="https://github.com/oviron/flint-android/actions/workflows/build.yaml"><img src="https://img.shields.io/github/actions/workflow/status/oviron/flint-android/build.yaml?branch=main&style=flat-square&logo=githubactions&logoColor=white&label=CI" alt="CI Status"></a>
   <a href="https://github.com/oviron/flint-android/releases/latest"><img src="https://img.shields.io/badge/Android-10%2B%20(API%2029%E2%80%9337)-3DDC84?style=flat-square&logo=android&logoColor=white" alt="Android 10+"></a>
-  <a href="https://github.com/oviron/libmihomo-android"><img src="https://img.shields.io/badge/core-mihomo%20JNI-162B3D?style=flat-square" alt="mihomo JNI"></a>
+  <a href="https://github.com/oviron/libmihomo-android"><img src="https://img.shields.io/badge/core-mihomo%20%C2%B7%20Concord-162B3D?style=flat-square" alt="mihomo and Concord"></a>
   <a href="LICENSE"><img src="https://img.shields.io/github/license/oviron/flint-android?style=flat-square&color=2B6CB0" alt="GPL-3.0 License"></a>
 </p>
 
@@ -29,7 +29,19 @@
 
 ---
 
-Flint runs [MetaCubeX/mihomo](https://github.com/MetaCubeX/mihomo) directly inside Android via **100% native JNI** — no local REST controller overhead. The native bridge lives in [oviron/libmihomo-android](https://github.com/oviron/libmihomo-android) and is downloaded at build time as a SHA-256, OpenPGP (`.aar.asc`), and hybrid Ed25519 + ML-DSA-65 (`.aar.sig`) verified `.aar`, keeping this repository free of C/C++/Go build chains.
+Flint runs its proxy core directly inside Android via **100% native JNI** — no local REST controller overhead. The cores come as `.aar` files built in their own repositories and checked by SHA-256, OpenPGP (`.aar.asc`) and hybrid Ed25519 + ML-DSA-65 (`.aar.sig`) signatures, keeping this repository free of C/C++/Go/Rust build chains.
+
+### Two cores
+
+| | **mihomo** *(default)* | **Concord** |
+| :--- | :--- | :--- |
+| What it is | The Go core of the Clash family, proven over years | A young core written in Rust that reads the same profiles |
+| Where it is | Built into the app | Downloaded when you pick it (about 60 MB), signatures checked on the phone |
+| Memory | More | Less |
+| Protocols | Everything Flint can import | Most of it; a server with settings it does not support is skipped and named, the others work |
+| Source | [oviron/libmihomo-android](https://github.com/oviron/libmihomo-android) on [oviron/mihomo](https://github.com/oviron/mihomo) | [oviron/concord](https://github.com/oviron/concord), a fork of [concord-net/concord](https://github.com/concord-net/concord) |
+
+Switch in Settings → Advanced → Core; profiles stay as they are. If Concord does not start, Flint runs mihomo and says so. Both cores are versioned `<upstream version>-flint.<build>`.
 
 Looking for macOS, Windows, or Linux? See the companion desktop client: **[oviron/flint](https://github.com/oviron/flint)**.
 
@@ -64,7 +76,7 @@ Looking for macOS, Windows, or Linux? See the companion desktop client: **[oviro
 - **Unified interface & in-place editor:** Home, Servers, Editor, Settings, and Diagnostics on one design system. Edit Lists, Scenarios, per-app rules, nodes, groups, overrides, and raw YAML in place over a lossless round-trip, with core validation before saving.
 - **Per-profile app routing & atomic VPN rebuilds:** *All*, *Selected*, or *Except* modes applied by Android itself, with atomic VPN-to-VPN tunnel rebuilds (no traffic leak window when rules or options change).
 - **Network Rules & Live Updates:** a background observer that automatically toggles VPN or switches profiles based on your current network (*Named Wi-Fi*, *Any Wi-Fi*, *Any Cellular*), plus Android 16+ Live Updates in the status bar chip and on the lock screen.
-- **On-device core swaps & bundled GeoSite:** runs the `oviron/mihomo` `compat` build of mihomo out of the box (Xray-style fingerprints such as `chrome155`) and supports swapping to the upstream or `full` build directly in Settings. Ships with a bundled GeoSite baseline + background auto-update so the first connection never stalls when GitHub is blocked.
+- **Choice of core & bundled GeoSite:** mihomo with current browser fingerprints (such as `chrome155`) out of the box, or Concord in two taps, each updatable on its own in Settings. Ships with a bundled GeoSite baseline + background auto-update so the first connection never stalls when GitHub is blocked.
 - **Subscriptions & quotas:** Xray/V2Ray, sing-box, SIP008, and `proxies:`-only Clash YAML subscription ingest with per-group organization and traffic/expiry quota display, plus passthrough for full Clash configs.
 - **Built-in diagnostics:** live history of resolved DNS queries, on-demand IP quality & exit check over HTTPS-only sources (works even on strict `MATCH,REJECT` profiles), a configurable tunnel MTU, and support for the Android 17 local-network permission.
 - **Encrypted backups & transport hardening:** WebDAV backups are encrypted client-side with `AES-256-GCM` + `Argon2id` (with full backward compatibility for legacy plaintext `backup.zip` archives), release builds trust system CAs only, VLESS REALITY uses post-quantum key exchange where the fingerprint supports it, and WireGuard profiles without `pre-shared-key` emit a non-blocking warning recommending a 256-bit PSK.
@@ -114,7 +126,7 @@ cd flint-android
 dart setup.dart android          # all 3 ABIs; add --arch arm64 for a single ABI
 ```
 
-The script downloads the pinned `libmihomo-android-<version>.aar` into `android/core/libs/`, verifies its SHA-256 checksum, OpenPGP signature (`android/app/src/main/assets/oviron-signing.pub.asc`) and hybrid Ed25519 + ML-DSA-65 signature (`android/app/src/main/assets/oviron-signing-hybrid.pub`), and builds split APKs into `dist/`. Without the release signing key these are **Flint Dev** (`io.github.oviron.flint.dev`) builds.
+The script downloads the pinned `libmihomo-android-<version>.aar` and `libconcord-android-<version>.aar` into `android/core/libs/`, verifies the SHA-256 checksum, OpenPGP signature (`android/app/src/main/assets/oviron-signing.pub.asc`) and hybrid Ed25519 + ML-DSA-65 signature (`android/app/src/main/assets/oviron-signing-hybrid.pub`) of each, and builds split APKs into `dist/`. Without the release signing key these are **Flint Dev** (`io.github.oviron.flint.dev`) builds. Canary and dev builds carry both cores; the stable app leaves Concord to the download (`ORG_GRADLE_PROJECT_flintConcord=download` does the same in a dev build).
 
 **Pre-commit hook** (runs `dart format` and `flutter analyze --fatal-infos` on staged Dart files):
 
@@ -128,16 +140,17 @@ CI (`build.yaml`) runs formatting, static analysis, unit & widget tests, DCM dea
 
 ## Flint Ecosystem
 
-Flint is a small set of focused repositories. The apps and Android JNI bridge are standalone projects; the `mihomo` and `utls` forks are **temporary patchsets** maintained only while upstream catches up on specific features (current browser TLS fingerprints and Xray-core 26.12.22 interoperability), and their patches are dropped as upstream merges them.
+Flint is a small set of focused repositories. The apps and Android JNI bridge are standalone projects; the `mihomo`, `concord` and `utls` forks are **temporary patchsets** maintained only while upstream catches up on specific features (current browser TLS fingerprints and Xray-core 26.12.22 interoperability), and their patches are dropped as upstream merges them.
 
 ```mermaid
 flowchart LR
   FD["<b>oviron/flint</b><br/>macOS · Windows · Linux"] --> MH
   FA["<b>oviron/flint-android</b><br/>Android app"] --> LM["<b>oviron/libmihomo-android</b><br/>Android JNI .aar"]
-  LM -. "stable: upstream" .-> UP["MetaCubeX/mihomo"]
-  LM -. "compat/full builds" .-> MH["<b>oviron/mihomo</b><br/>temporary patchset"]
+  FA --> CO["<b>oviron/concord</b><br/>Rust core, Android .aar"]
+  LM --> MH["<b>oviron/mihomo</b><br/>temporary patchset"]
   MH --> UT["<b>oviron/utls</b><br/>temporary patchset"]
-  MH -. "rebased onto" .-> UP
+  MH -. "rebased onto" .-> UP["MetaCubeX/mihomo"]
+  CO -. "merges" .-> UC["concord-net/concord"]
 ```
 
 | Repository | Role | Lifecycle |
@@ -145,7 +158,8 @@ flowchart LR
 | **[oviron/flint](https://github.com/oviron/flint)** | Native desktop client (macOS AppKit, Windows WPF, Linux GTK 4) | Standalone app |
 | **[oviron/flint-android](https://github.com/oviron/flint-android)** | Android client (Flutter + Kotlin Material 3) | Standalone app |
 | **[oviron/libmihomo-android](https://github.com/oviron/libmihomo-android)** | Standalone Android JNI `.aar` library wrapping mihomo | Standalone library |
-| **[oviron/mihomo](https://github.com/oviron/mihomo)** | Layered patchset on `MetaCubeX/mihomo` (`utls` / `compat` / `full`) | Temporary upstream bridge |
+| **[oviron/mihomo](https://github.com/oviron/mihomo)** | Patchset on `MetaCubeX/mihomo` | Temporary upstream bridge |
+| **[oviron/concord](https://github.com/oviron/concord)** | `concord-net/concord` with current fingerprints and an Android `.aar` | Follows upstream |
 | **[oviron/utls](https://github.com/oviron/utls)** | Firefox 158, Chrome 155, P-256 key-share & zstd CVE fixes | Temporary upstream bridge |
 
 ## Contributing & Security
@@ -162,5 +176,6 @@ Flint for Android is a modified derivative work originally based on [chen08209/F
 
 - [chen08209/FlClash](https://github.com/chen08209/FlClash) — original application codebase (GPL-3.0).
 - [MetaCubeX/mihomo](https://github.com/MetaCubeX/mihomo) — proxy core (GPL-3.0).
+- [concord-net/concord](https://github.com/concord-net/concord) — proxy core (GPL-3.0).
 - [oviron/libmihomo-android](https://github.com/oviron/libmihomo-android) — native JNI bridge `.aar` (GPL-3.0).
 - [kr328/ClashMetaForAndroid](https://github.com/kr328/ClashMetaForAndroid) — reference patterns for the Android JNI bridge.

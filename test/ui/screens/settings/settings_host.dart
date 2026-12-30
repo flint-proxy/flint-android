@@ -28,6 +28,14 @@ final testProfile = Profile(
   lastUpdateDate: DateTime.now().subtract(const Duration(days: 10)),
 );
 
+final testConcordRelease = LibraryRelease.concord(
+  version: '0.1.1-flint.1',
+  sha256: '00',
+  sizeBytes: 63074382,
+  bridgeAbi: 1,
+  deviceAbi: 'arm64-v8a',
+);
+
 /// What the settings screens read from the system or the database,
 /// replaced with quiet defaults, keyed by provider so a test can swap one.
 Map<Object, Override> settingsBaseOverrides({
@@ -77,6 +85,12 @@ Map<Object, Override> settingsBaseOverrides({
   runningCoreProvider: runningCoreProvider.overrideWith((_) async => null),
   installedLibrariesProvider: installedLibrariesProvider.overrideWith(
     (_) async => const [],
+  ),
+  selectedEngineProvider: selectedEngineProvider.overrideWith(
+    (_) async => kLibMihomo,
+  ),
+  concordReleaseProvider: concordReleaseProvider.overrideWith(
+    (_) async => testConcordRelease,
   ),
   libraryExpectedAbiProvider: libraryExpectedAbiProvider.overrideWith(
     (_) async => const {},

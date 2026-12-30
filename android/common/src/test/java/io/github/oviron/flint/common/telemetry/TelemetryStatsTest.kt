@@ -188,4 +188,12 @@ class TelemetryStatsTest {
         assertEquals(3_600_000L, TelemetryStats.backoff(10))
         assertEquals(3_600_000L, TelemetryStats.backoff(1000))
     }
+
+    @Test
+    fun `system props name the core the event is counted for`() {
+        val release = ReleaseInfo("p", "1.0.3", 1, "canary", "arm64-v8a", "OnePlus", "CPH2747", "17")
+        val props = TelemetryStats.systemProps(release, "ru-RU", TelemetryStats.Engine("concord", "0.1.1-oviron.2"))
+        assertEquals("concord", props["engineName"].asString)
+        assertEquals("0.1.1-oviron.2", props["engineVersion"].asString)
+    }
 }

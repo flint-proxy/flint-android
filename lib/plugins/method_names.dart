@@ -30,6 +30,9 @@ abstract final class LibraryMethod {
   static const clearLoadFailure = 'clearLoadFailure';
   static const deleteInstalled = 'deleteInstalled';
   static const runningCore = 'runningCore';
+  static const selectedEngine = 'selectedEngine';
+  static const setSelectedEngine = 'setSelectedEngine';
+  static const pinnedConcord = 'pinnedConcord';
 }
 
 abstract final class NetworkRulesMethod {
