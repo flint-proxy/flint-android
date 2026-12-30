@@ -31,10 +31,10 @@ void main() {
 
     test('a bare IP becomes a /32 that does not resolve domains', () {
       expect(
-        buildRuleRow(RuleAction.IP_CIDR, '45.142.164.71', toBypass),
+        buildRuleRow(RuleAction.IP_CIDR, '203.0.113.71', toBypass),
         const MatchRule(
           action: RuleAction.IP_CIDR,
-          value: '45.142.164.71/32',
+          value: '203.0.113.71/32',
           dest: toBypass,
           noResolve: true,
         ),
@@ -91,13 +91,13 @@ void main() {
       final m = RoutingModel.fromYaml(_profile);
       final next = m.withNewRule(
         RuleAction.DOMAIN_SUFFIX,
-        'auberge78.space',
+        'example-site.org',
         toBypass,
       )!;
       final yaml = next.patchOnto(_profile);
       expect(_rules(yaml), [
         'DOMAIN-SUFFIX,ya.ru,DIRECT',
-        'DOMAIN-SUFFIX,auberge78.space,DIRECT',
+        'DOMAIN-SUFFIX,example-site.org,DIRECT',
         'MATCH,PROXY',
       ]);
       expect(RoutingModel.fromYaml(yaml).globalRules, next.globalRules);

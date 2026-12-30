@@ -51,13 +51,13 @@ rules:
         '''
 $_exitOnly
 rules:
-  - IP-CIDR,45.142.164.71/32,DIRECT
+  - IP-CIDR,203.0.113.71/32,DIRECT
   - PROCESS-NAME,com.foo,PROXY
   - MATCH,PROXY
 ''';
     final out = RoutingModel.fromYaml(profile).patchOnto(profile);
     expect(
-      out.indexOf('45.142.164.71/32'),
+      out.indexOf('203.0.113.71/32'),
       lessThan(out.indexOf('PROCESS-NAME,com.foo')),
     );
   });

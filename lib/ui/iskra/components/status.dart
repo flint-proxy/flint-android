@@ -103,7 +103,7 @@ class StatusBlock extends StatelessWidget {
   }
 }
 
-/// The line «🇳🇱 45.142.164.71 · ↓ 12 KB ↑ 3 KB ›» under the status; opens
+/// The line «🇳🇱 203.0.113.71 · ↓ 12 KB ↑ 3 KB ›» under the status; opens
 /// diagnostics.
 class StatusTraffic extends StatelessWidget {
   final String? flag;

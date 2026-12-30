@@ -83,7 +83,7 @@ void main() {
       ),
     );
 
-    expect(find.text('178.217.98.148:853'), findsOneWidget);
+    expect(find.text('198.51.100.148:853'), findsOneWidget);
     expect(find.textContaining('Детали'), findsNothing);
     expect(find.textContaining('{'), findsNothing);
     expect(find.textContaining('tcp · начато сегодня в '), findsOneWidget);
@@ -95,7 +95,7 @@ void main() {
     expect(find.text('ЭТОТ АДРЕС'), findsOneWidget);
     expect(
       find.text(
-        'Добавит правило «178.217.98.148/32» в Mobile.yaml '
+        'Добавит правило «198.51.100.148/32» в Mobile.yaml '
         'и применит сразу. Можно отменить.',
       ),
       findsOneWidget,
@@ -118,10 +118,10 @@ void main() {
     await tester.pumpAndSettle();
     expect(source.writes, 1);
     expect(source.rules.map((r) => r.serialize()), [
-      'IP-CIDR,178.217.98.148/32,Proxy,no-resolve',
+      'IP-CIDR,198.51.100.148/32,Proxy,no-resolve',
       'PROCESS-NAME,com.example,Work',
     ]);
-    expect(find.text('Правило добавлено: 178.217.98.148/32'), findsOneWidget);
+    expect(find.text('Правило добавлено: 198.51.100.148/32'), findsOneWidget);
 
     await tester.tap(find.text('Отменить'));
     await tester.pumpAndSettle();
@@ -136,7 +136,7 @@ void main() {
     await tester.tap(find.text('Блок'));
     await tester.pumpAndSettle();
     expect(source.rules.map((r) => r.serialize()), [
-      'IP-CIDR,178.217.98.148/32,REJECT,no-resolve',
+      'IP-CIDR,198.51.100.148/32,REJECT,no-resolve',
     ]);
   });
 
@@ -160,7 +160,7 @@ void main() {
       'and undo brings the bypass back', (tester) async {
     const bypass = TypedRule(
       action: RuleAction.IP_CIDR,
-      value: '178.217.98.148/32',
+      value: '198.51.100.148/32',
       target: 'DIRECT',
       noResolve: true,
     );
@@ -170,7 +170,7 @@ void main() {
     await tester.tap(find.text('Блок'));
     await tester.pumpAndSettle();
     expect(source.rules.map((r) => r.serialize()), [
-      'IP-CIDR,178.217.98.148/32,REJECT,no-resolve',
+      'IP-CIDR,198.51.100.148/32,REJECT,no-resolve',
     ]);
 
     await tester.tap(find.text('Отменить'));
@@ -201,7 +201,7 @@ void main() {
   testWidgets('the VPN server itself is never sent into the VPN or blocked', (
     tester,
   ) async {
-    source = FakeDiagSource(servers: const {'178.217.98.148'});
+    source = FakeDiagSource(servers: const {'198.51.100.148'});
     await pumpDetail(tester, tracker('a'));
 
     await tester.tap(find.text('Через VPN'));
