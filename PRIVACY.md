@@ -41,8 +41,9 @@ Usage statistics are short events. Their values are fixed labels:
 | `route_check` | the result of the route check; the network type |
 | `process_exit` | which process ended and the reason Android gives (for example low memory), with its memory use |
 
-Every event also carries the app version, the Android version, the locale,
-the phone model and a session number. The session number is random, made
+Every event also carries the app version, the name and version of the core
+in use (mihomo or Concord), the Android version, the locale, the phone model
+and a session number. The session number is random, made
 when the app starts, and renewed after an hour of inactivity.
 
 ## Never sent
@@ -74,6 +75,7 @@ Flint reads the Wi-Fi name and nothing else with it: not where you are.
 The name stays on the phone and is used only to pick the profile your
 rule names.
 
+## Reporting a problem
 
 **Settings › Reports and statistics › Report a problem** sends your text to
 the developers straight away. The app's log goes with it only if you turn
