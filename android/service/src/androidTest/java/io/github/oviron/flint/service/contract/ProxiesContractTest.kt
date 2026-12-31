@@ -38,6 +38,7 @@ class ProxiesContractTest {
     @Test
     fun the_types_of_every_protocol_are_the_same_words() {
         val uuid = "b831381d-6324-4d53-ad4f-8cda48b30811"
+        // A published example, the key of nobody.
         val key = "eCtXsJZ27+4PbhDkHnB923tkUn2Gj59wZw5wFA75MnU="
         rig.mustApply(
             net.config(

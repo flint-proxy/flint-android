@@ -14335,7 +14335,8 @@ class AppLocalizations {
   String crashCardText(int count) {
     return Intl.plural(
       count,
-      one: 'A report is saved on this phone. Send it so the cause gets fixed? It has no addresses or keys.',
+      one:
+          'A report is saved on this phone. Send it so the cause gets fixed? It has no addresses or keys.',
       other:
           '$count reports are saved on this phone. Send them so the cause gets fixed? They have no addresses or keys.',
       name: 'crashCardText',
