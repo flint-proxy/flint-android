@@ -4,6 +4,7 @@ import io.flutter.embedding.engine.plugins.FlutterPlugin
 import io.flutter.plugin.common.MethodCall
 import io.flutter.plugin.common.MethodChannel
 import io.github.oviron.flint.adb.AdbError
+import io.github.oviron.flint.adb.AdbReply
 import io.github.oviron.flint.common.Components
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
@@ -42,10 +43,9 @@ class AdbPlugin : FlutterPlugin, MethodChannel.MethodCallHandler {
         result.success(null)
     }
 
-    // Waits for the app's start to be over.
-    suspend fun ready() {
-        run("ready", emptyMap(), null)
-    }
+    // Waits for the app's start to be over; one that cannot end without the
+    // person is an error.
+    suspend fun ready() = AdbReply.check(run("ready", emptyMap(), null))
 
     // The answer of [command], a line of JSON.
     suspend fun run(command: String, params: Map<String, String>, input: String?): String {

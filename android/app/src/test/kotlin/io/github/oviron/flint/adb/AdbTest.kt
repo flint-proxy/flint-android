@@ -4,6 +4,7 @@ import com.google.gson.JsonParser
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -32,6 +33,9 @@ class AdbTest {
         val parsed = JsonParser.parseString(error).asJsonObject
         assertFalse(parsed["ok"].asBoolean)
         assertEquals("line 1\nline 2", parsed["error"].asJsonObject["message"].asString)
+        val thrown = assertThrows(AdbError::class.java) { AdbReply.check(error) }
+        assertEquals("refused", thrown.code)
+        AdbReply.check(AdbReply.ok(null))
         assertTrue(JsonParser.parseString(AdbReply.ok(null)).asJsonObject["ok"].asBoolean)
     }
 

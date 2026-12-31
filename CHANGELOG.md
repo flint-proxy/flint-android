@@ -4,6 +4,8 @@ Stable releases of Flint (`io.github.oviron.flint`). Canary builds (`canary-<N>`
 
 ## [Unreleased]
 
+## v1.2.0 - 2026-12-31
+
 ### Added
 
 - **Control from a computer:** over `adb`, a script or an AI agent can now turn Flint on and off, add, replace and switch profiles, set network rules, pick servers and measure them, with the screen off and the app closed. Answers are JSON. Only adb and root are answered, and no answer carries keys or addresses of servers. See [Control over adb](docs/adb.md). The desktop Flint 0.9.0 does the same with `flintctl phone`, and offers it to AI agents with `flintctl mcp`.
