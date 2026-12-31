@@ -98,8 +98,9 @@ internal object AdbCommands {
         sync()
         if (State.runState == RunState.START) return status()
         // Nothing was run yet: the app builds the profile first, if there is one.
-        if (app.acceptedSnapshot() == null) HeadlessEngine.use { it.ready() }
-        val options = app.acceptedSnapshot()?.vpnOptions
+        // Opened with none, it has accepted its settings alone.
+        if (app.acceptedSnapshot()?.profileId == null) HeadlessEngine.use { it.ready() }
+        val options = app.acceptedSnapshot()?.takeIf { it.profileId != null }?.vpnOptions
             ?: throw AdbError("no_profile", "there is no profile to run; add one with profiles/add")
         if (options.enable && VpnService.prepare(app) != null) {
             throw AdbError(
