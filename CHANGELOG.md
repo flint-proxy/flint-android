@@ -4,6 +4,8 @@ Stable releases of Flint (`io.github.oviron.flint`). Canary builds (`canary-<N>`
 
 ## [Unreleased]
 
+## v1.1.2 - 2026-12-31
+
 ### Fixed
 
 - **Speed tests on Concord:** testing a group measured only the server it had picked, and every other one showed as unreachable. Now each server is measured, results appear as they come, and an automatic group moves to the fastest.
