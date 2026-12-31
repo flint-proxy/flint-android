@@ -9,12 +9,13 @@ import io.github.oviron.flint.common.Logger
 internal object ConcordWarnings {
     private const val MAX_LOGGED = 10
 
-    // A server set aside: of a type or with options the core cannot run.
-    private const val NODE_SET_ASIDE = "proxy_quarantined"
+    // A server the core cannot run. It stays in its groups and fails; up to
+    // v0.1.1-flint.4 the core took it out of them, under the first code.
+    private val NODE_UNUSABLE = setOf("proxy_quarantined", "proxy_unavailable")
 
-    /** Names of the servers left out of the config, each once. */
+    /** Names of the servers the core cannot run, each once. */
     fun skippedNodes(rawRpcResponse: String): List<String> = of(rawRpcResponse)
-        .filter { it.text("code") == NODE_SET_ASIDE }
+        .filter { it.text("code") in NODE_UNUSABLE }
         .mapNotNull { it.get("subject")?.asObject()?.text("name") }
         .distinct()
 

@@ -14625,10 +14625,10 @@ class AppLocalizations {
     );
   }
 
-  /// `Skipped as not supported: {names}`
+  /// `Do not work on this core: {names}`
   String setEngineSkipped(Object names) {
     return Intl.message(
-      'Skipped as not supported: $names',
+      'Do not work on this core: $names',
       name: 'setEngineSkipped',
       desc: '',
       args: [names],

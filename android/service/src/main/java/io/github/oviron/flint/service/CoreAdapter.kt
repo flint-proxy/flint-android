@@ -54,8 +54,8 @@ interface CoreAdapter {
     fun forceGc()
     fun getTraffic(): String?
 
-    // Names of the servers the core left out of the config in force because it
-    // cannot run them. A core that refuses such a profile whole has none.
+    // Names of the servers of the config in force that the core cannot run. A
+    // core that refuses such a profile whole has none.
     fun skippedNodes(): List<String> = emptyList()
 }
 

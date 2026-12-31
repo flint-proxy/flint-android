@@ -400,7 +400,7 @@ class MessageLookup extends MessageLookupByLibrary {
 
   static String m185(engine) => "目前由 ${engine} 代替运行。";
 
-  static String m186(names) => "因不受支持已跳过：${names}";
+  static String m186(names) => "在此内核上无法使用：${names}";
 
   static String m187(engine) => "继续使用 ${engine}";
 

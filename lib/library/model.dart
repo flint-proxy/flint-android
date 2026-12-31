@@ -177,7 +177,7 @@ class RunningCore {
   final List<String>
   cores; // per mapped libclash.so: selected, bundled or a dir
   final CoreLoadFailure? loadFailure;
-  final List<String> skippedNodes; // servers the core left out of the config
+  final List<String> skippedNodes; // servers the core cannot run
 
   const RunningCore({
     this.label = kLibMihomo,

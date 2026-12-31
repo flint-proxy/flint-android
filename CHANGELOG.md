@@ -4,6 +4,10 @@ Stable releases of Flint (`io.github.oviron.flint`). Canary builds (`canary-<N>`
 
 ## [Unreleased]
 
+### Fixed
+
+- **Servers Concord cannot run:** the next Concord keeps such a server in its groups, where it fails, instead of taking it out. Flint goes on naming them on the core's card, now as servers that do not work on this core.
+
 ### Changed
 
 - **Concord `v0.1.1-flint.4`:** it now also reads `GeoIP.dat`, for profiles with `geodata-mode`. Its Android library comes from a repository of its own, [oviron/libconcord-android](https://github.com/oviron/libconcord-android), where Flint looks for new versions from now on.

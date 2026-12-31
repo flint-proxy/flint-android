@@ -13,7 +13,7 @@ object LoadedCore {
     // {"selected": dir the loader used or null for the APK copy,
     //  "cores": "selected" | "bundled" | other dir, per mapped core .so,
     //  "failed": {"label", "dir", "reason", "at"} of a selection that failed to load, or null,
-    //  "skipped": names of the servers the core left out of the config in force}
+    //  "skipped": names of the servers of the config in force that the core cannot run}
     fun describe(context: Context): String {
         val adapter = CoreRegistry.current
         val selected = LibraryLoader.loadedFrom
