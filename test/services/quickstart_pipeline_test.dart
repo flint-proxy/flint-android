@@ -44,7 +44,8 @@ void main() {
         'reality-opts: {public-key: PUBKEY, short-id: ab12, client-version: $version}, '
         'xhttp-opts: {path: /x, download-settings: {server: down.example, '
         'reality-opts: {public-key: DOWN, client-version: $version}}}}\n';
-    final body = 'proxies:\n${node('bare', '26.12.31')}${node('old', '"1.8.2"')}';
+    final body =
+        'proxies:\n${node('bare', '26.12.31')}${node('old', '"1.8.2"')}';
 
     for (final text in [body, base64.encode(utf8.encode(body))]) {
       final n = normalize(text);
