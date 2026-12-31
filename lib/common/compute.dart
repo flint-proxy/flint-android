@@ -24,6 +24,7 @@ List<Group> computeSort({
           groups: groups,
           selectedMap: selectedMap,
           delayMap: delayMap,
+          defaultTestUrl: defaultTestUrl,
         ),
     ];
     // List.sort is not stable; ties fall back to the input order so repeated
@@ -112,6 +113,7 @@ SelectedProxyState getRealSelectedProxyState(
   SelectedProxyState state, {
   required List<Group> groups,
   required Map<String, String> selectedMap,
+  required String defaultTestUrl,
 }) {
   if (state.proxyName.isEmpty) return state;
   final index = groups.indexWhere((element) => element.name == state.proxyName);
@@ -125,9 +127,15 @@ SelectedProxyState getRealSelectedProxyState(
     return newState;
   }
   return getRealSelectedProxyState(
-    newState.copyWith(proxyName: currentSelectedName, testUrl: group.testUrl),
+    // The cores test a group without a url at the default one, never at that
+    // of a group around it.
+    newState.copyWith(
+      proxyName: currentSelectedName,
+      testUrl: group.testUrl.takeFirstValid([defaultTestUrl]),
+    ),
     groups: groups,
     selectedMap: selectedMap,
+    defaultTestUrl: defaultTestUrl,
   );
 }
 
@@ -135,11 +143,13 @@ SelectedProxyState computeRealSelectedProxyState(
   String proxyName, {
   required List<Group> groups,
   required Map<String, String> selectedMap,
+  required String defaultTestUrl,
 }) {
   return getRealSelectedProxyState(
     SelectedProxyState(proxyName: proxyName),
     groups: groups,
     selectedMap: selectedMap,
+    defaultTestUrl: defaultTestUrl,
   );
 }
 
@@ -148,7 +158,8 @@ Delay displayDelay(Delay delay) => delay.copyWith(
   url: getDelayTestUrl(proxyName: delay.name, testUrl: delay.url),
 );
 
-// A tile the core left unanswered stops spinning as a timeout.
+// A tile the core left unanswered stops spinning, and not as a timeout: that
+// would call a live server dead.
 List<Delay> settleDelays({
   required Iterable<Delay> pending,
   required List<Delay> results,
@@ -158,7 +169,7 @@ List<Delay> settleDelays({
     ...results,
     for (final delay in pending)
       if (!answered.contains((delay.url, delay.name)))
-        delay.copyWith(value: -1),
+        delay.copyWith(value: delayNoAnswer),
   ];
 }
 
@@ -168,11 +179,13 @@ DelayState computeProxyDelayState({
   required List<Group> groups,
   required Map<String, String> selectedMap,
   required DelayMap delayMap,
+  required String defaultTestUrl,
 }) {
   final state = computeRealSelectedProxyState(
     proxyName,
     groups: groups,
     selectedMap: selectedMap,
+    defaultTestUrl: defaultTestUrl,
   );
   final currentTestUrl = getDelayTestUrl(
     proxyName: state.proxyName,

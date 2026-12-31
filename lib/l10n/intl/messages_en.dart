@@ -1961,6 +1961,7 @@ class MessageLookup extends MessageLookupByLibrary {
     "ja": MessageLookupByLibrary.simpleMessage("Japanese"),
     "justNow": MessageLookupByLibrary.simpleMessage("just now"),
     "latencyMeasuring": MessageLookupByLibrary.simpleMessage("measuring"),
+    "latencyNoAnswer": MessageLookupByLibrary.simpleMessage("not tested"),
     "latencyTest": MessageLookupByLibrary.simpleMessage("Test latency"),
     "latencyTimeout": MessageLookupByLibrary.simpleMessage("timeout"),
     "latencyUnit": MessageLookupByLibrary.simpleMessage("ms"),

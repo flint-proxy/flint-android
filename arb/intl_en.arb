@@ -292,6 +292,7 @@
   "latencyUntested": "Latency not measured",
   "latencyMeasuring": "measuring",
   "latencyTimeout": "timeout",
+  "latencyNoAnswer": "not tested",
   "latencyUnit": "ms",
   "latencyTest": "Test latency",
   "pinAction": "Pin",

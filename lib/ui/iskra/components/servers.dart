@@ -1,3 +1,4 @@
+import 'package:flint/common/constant.dart' show delayNoAnswer;
 import 'package:flint/l10n/l10n.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -22,14 +23,19 @@ sealed class IskraLatency {
   /// "timeout": the test failed.
   const factory IskraLatency.timeout() = LatencyTimeout;
 
+  /// "not tested": the core gave no answer about the server.
+  const factory IskraLatency.noAnswer() = LatencyNoAnswer;
+
   /// "N ms".
   const factory IskraLatency.ms(int value) = LatencyMs;
 
-  /// Maps the app's delay value: null untested, 0 in progress, below 0 a
-  /// timeout, otherwise milliseconds.
+  /// Maps the app's delay value: null untested, 0 in progress,
+  /// [delayNoAnswer] no answer of the core, below 0 a timeout, otherwise
+  /// milliseconds.
   factory IskraLatency.fromDelay(int? delay) {
     if (delay == null) return const LatencyUntested();
     if (delay == 0) return const LatencyMeasuring();
+    if (delay == delayNoAnswer) return const LatencyNoAnswer();
     if (delay < 0) return const LatencyTimeout();
     return LatencyMs(delay);
   }
@@ -68,6 +74,17 @@ final class LatencyTimeout extends IskraLatency {
   int get hashCode => 2;
 }
 
+/// The core gave no answer, which says nothing of the server.
+final class LatencyNoAnswer extends IskraLatency {
+  const LatencyNoAnswer();
+
+  @override
+  bool operator ==(Object other) => other is LatencyNoAnswer;
+
+  @override
+  int get hashCode => 3;
+}
+
 /// A measured value in milliseconds.
 final class LatencyMs extends IskraLatency {
   final int value;
@@ -81,8 +98,8 @@ final class LatencyMs extends IskraLatency {
   int get hashCode => value.hashCode;
 }
 
-/// The latency text (`.lat`): "—", "measuring", "timeout" or "142 ms" in the
-/// colour of its tier. With [onTap] it is a button that tests again.
+/// The latency text (`.lat`): "—", "measuring", "timeout", "not tested" or
+/// "142 ms" in the colour of its tier. With [onTap] it is a button that tests again.
 class LatencyText extends StatelessWidget {
   final IskraLatency latency;
   final VoidCallback? onTap;
@@ -95,6 +112,7 @@ class LatencyText extends StatelessWidget {
       LatencyUntested() => l10n.latencyUntested,
       LatencyMeasuring() => l10n.latencyMeasuring,
       LatencyTimeout() => l10n.latencyTimeout,
+      LatencyNoAnswer() => l10n.latencyNoAnswer,
       LatencyMs(:final value) => '$value ${l10n.latencyUnit}',
     };
   }
@@ -123,6 +141,10 @@ class LatencyText extends StatelessWidget {
       LatencyTimeout() => Text(
         l10n.latencyTimeout,
         style: numStyle.copyWith(color: t.danger),
+      ),
+      LatencyNoAnswer() => Text(
+        l10n.latencyNoAnswer,
+        style: numStyle.copyWith(color: t.text2),
       ),
       LatencyMs(:final value) => Text.rich(
         TextSpan(

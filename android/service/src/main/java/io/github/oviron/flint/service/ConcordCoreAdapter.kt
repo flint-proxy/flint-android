@@ -487,10 +487,19 @@ class ConcordCoreAdapter(
         }.toString()
         val req = ConcordActionMapper.toJsonRpc(actionJson)
             ?: return callback(ConcordActionMapper.actionOk(id, "testGroups", JsonPrimitive("[]")))
-        val older = ConcordActionMapper.delayRunFallback(client.nextId("delay-run"), rawData)
-        client.runDelayStream(req, delayRunTimeoutSeconds, older) { out ->
+        val answer = { out: JsonArray ->
             callback(ConcordActionMapper.actionOk(id, "testGroups", JsonPrimitive(out.toString())))
         }
+        val onOlderCore = {
+            val groups = ConcordActionMapper.buildRpc(client.nextId("delay-groups"), "getProxies", "proxy.groups", JsonObject())
+            client.sendRpc(groups) { raw ->
+                val asked = parseObject(req.jsonRpc)?.getAsJsonObject("params") ?: JsonObject()
+                val runs = ConcordDelayFallback.runs(asked, parseObject(raw)?.getAsJsonObject("result"))
+                    .map { ConcordActionMapper.buildRpc(client.nextId("delay-run"), "testGroups", "delay.run", it) }
+                client.runAsync { client.runDelayStreams(runs, delayRunTimeoutSeconds, answer) }
+            }
+        }
+        client.runDelayStream(req, delayRunTimeoutSeconds, onOlderCore, answer)
     }
 
     @Suppress("CyclomaticComplexMethod")

@@ -236,6 +236,7 @@ class ProxiesController {
       proxyName,
       groups: _ref.read(groupsProvider),
       selectedMap: _ref.read(selectedMapProvider),
+      defaultTestUrl: _realTestUrl(null),
     );
     if (state.proxyName.isEmpty) return;
     final url = getDelayTestUrl(
@@ -252,7 +253,7 @@ class ProxiesController {
 
   /// Tests [testedGroups] the way the core picks: one round for the whole
   /// tree, after which an unpinned url-test group already sits on its fastest
-  /// member. A node the core leaves unanswered settles as a timeout.
+  /// member. A node the core leaves unanswered settles as [delayNoAnswer].
   Future<void> testGroupsDelay(List<Group> testedGroups) async {
     if (testedGroups.isEmpty) return;
     final allGroups = _ref.read(groupsProvider);
@@ -264,6 +265,7 @@ class ProxiesController {
           proxy.name,
           groups: allGroups,
           selectedMap: selectedMap,
+          defaultTestUrl: _realTestUrl(null),
         );
         if (state.proxyName.isEmpty) continue;
         final url = state.testUrl.takeFirstValid([_realTestUrl(group.testUrl)]);

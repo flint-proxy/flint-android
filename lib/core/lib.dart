@@ -162,15 +162,13 @@ class CoreLib extends CoreHandler {
 
   @override
   Future<String> asyncTestDelay(String url, String proxyName) async {
-    final delay = await invoke<int>(
-      method: ActionMethod.testDelay,
-      data: json.encode({
-        'proxy-name': proxyName,
-        'test-url': url,
-        'timeout': 5000,
-      }),
+    final result = await _call(
+      ActionMethod.testDelay,
+      json.encode({'proxy-name': proxyName, 'test-url': url, 'timeout': 5000}),
     );
-    return json.encode(Delay(name: proxyName, value: delay ?? -1, url: url));
+    return json.encode(
+      Delay(name: proxyName, value: delayOutcome(result), url: url),
+    );
   }
 
   @override
@@ -198,6 +196,13 @@ class CoreLib extends CoreHandler {
         '';
   }
 }
+
+/// The delay in a `testDelay` reply: -1 is the core's word that the server
+/// did not answer, [delayNoAnswer] that the core said nothing of it.
+int delayOutcome(ActionResult? result) => switch (result) {
+  ActionResult(code: ResultType.success, :final int data) => data,
+  _ => delayNoAnswer,
+};
 
 /// What a `changeProxy` reply means: '' when the core switched, else why
 /// not. The core answers success with an empty string and a refusal with

@@ -292,6 +292,7 @@
   "latencyUntested": "遅延は未測定",
   "latencyMeasuring": "測定中",
   "latencyTimeout": "タイムアウト",
+  "latencyNoAnswer": "未確認",
   "latencyUnit": "ms",
   "latencyTest": "遅延をテスト",
   "pinAction": "固定",

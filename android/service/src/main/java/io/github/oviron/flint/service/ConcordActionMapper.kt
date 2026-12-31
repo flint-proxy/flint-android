@@ -56,7 +56,7 @@ object ConcordActionMapper {
             "getProxies" -> "proxy.groups" to JsonObject()
             "changeProxy" -> "proxy.select" to mapChangeProxyParams(rawData)
             "testDelay" -> "delay.test" to mapDelayTestParams(rawData)
-            "testGroups" -> "delay.runGroups" to mapDelayRunParams(rawData, "groups")
+            "testGroups" -> "delay.runGroups" to mapDelayRunParams(rawData)
             "startListener" -> "engine.start" to JsonObject()
             "stopListener", "shutdown" -> "engine.stop" to JsonObject()
             "resetTraffic" -> "traffic.reset" to JsonObject()
@@ -486,14 +486,10 @@ object ConcordActionMapper {
         }
     }
 
-    // A Concord without `delay.runGroups` tests what each group picked alone.
-    internal fun delayRunFallback(id: String, rawData: JsonElement?): RpcRequest =
-        buildRpc(id, "testGroups", "delay.run", mapDelayRunParams(rawData, "proxies"))
-
-    private fun mapDelayRunParams(rawData: JsonElement?, names: String): JsonObject {
+    private fun mapDelayRunParams(rawData: JsonElement?): JsonObject {
         val src = asObject(rawData)
         return JsonObject().apply {
-            add(names, src.getAsJsonArray("group-names") ?: src.getAsJsonArray("proxies") ?: JsonArray())
+            add("groups", src.getAsJsonArray("group-names") ?: src.getAsJsonArray("proxies") ?: JsonArray())
             val url = src.stringOrDefault("test-url", src.stringOrEmpty("url"))
             if (url.isNotEmpty()) addProperty("url", url)
             val timeout = src.get("timeout")?.takeIf { it.isJsonPrimitive }?.asLong

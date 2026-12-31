@@ -356,9 +356,18 @@ class ConcordAdapterTest {
     }
 
     @Test
-    fun `testGroups on a core without delay_runGroups tests what the groups picked`() {
+    fun `testGroups on a core without delay_runGroups tests each server the groups lead to`() {
         val transport = FakeTransport()
         val adapter = ConcordCoreAdapter(transport, syncTimeoutSeconds = 2L, delayRunTimeoutSeconds = 2L)
+        val groups = """[
+            {"name":"TOP","type":"Selector","now":"MID","all":["MID","BAL","DIRECT"],"testUrl":""},
+            {"name":"MID","type":"Fallback","now":"LOW","all":["LOW","TOP"],"testUrl":"own"},
+            {"name":"LOW","type":"URLTest","now":"a","all":["a","b"],"testUrl":"own"},
+            {"name":"BAL","type":"LoadBalance","all":["c"],"testUrl":"other"},
+            {"name":"APART","type":"Selector","now":"d","all":["d"],"testUrl":""}
+        ]"""
+        val asked = ConcurrentHashMap<String, Set<String>>()
+        val subs = AtomicInteger()
         transport.onSend.set { session, msg ->
             val obj = JsonParser.parseString(msg).asJsonObject
             val id = obj.get("id")?.asString ?: return@set
@@ -366,21 +375,34 @@ class ConcordAdapterTest {
                 "core.hello" -> transport.emit(session, """{"jsonrpc":"2.0","id":"$id","result":{}}""")
                 "delay.runGroups" ->
                     transport.emit(session, """{"jsonrpc":"2.0","id":"$id","error":{"code":-32601,"message":"no such method"}}""")
+                "proxy.groups" ->
+                    transport.emit(session, """{"jsonrpc":"2.0","id":"$id","result":{"order":[],"nodes":[],"groups":$groups}}""")
                 "delay.run" -> {
-                    val names = obj.getAsJsonObject("params").getAsJsonArray("proxies").map { it.asString }
-                    assertEquals(listOf("DE"), names)
-                    transport.emit(session, """{"jsonrpc":"2.0","id":"$id","result":{"sub":4}}""")
+                    val params = obj.getAsJsonObject("params")
+                    assertEquals(700, params.get("timeout").asInt)
+                    val url = params.get("url").asString
+                    val names = params.getAsJsonArray("proxies").map { it.asString }
+                    asked[url] = names.toSet()
+                    val sub = subs.incrementAndGet()
+                    val results = names.joinToString("") { """{"name":"$it","url":"$url","value":9},""" }
+                    transport.emit(session, """{"jsonrpc":"2.0","id":"$id","result":{"sub":$sub}}""")
                     transport.emit(
                         session,
-                        """{"jsonrpc":"2.0","method":"$/event","params":{"sub":4,"seq":1,"data":[{"name":"DE","url":"u","value":9},{"type":"done"}]}}""",
+                        """{"jsonrpc":"2.0","method":"$/event","params":{"sub":$sub,"seq":1,"data":[$results{"type":"done"}]}}""",
                     )
                 }
             }
         }
         val reply = awaitReply { cb ->
-            adapter.invokeAction("""{"id":"tg","method":"testGroups","data":"{\"group-names\":[\"DE\"]}"}""", cb)
+            adapter.invokeAction(
+                """{"id":"tg","method":"testGroups","data":"{\"group-names\":[\"TOP\",\"NONE\"],\"test-url\":\"u\",\"timeout\":700}"}""",
+                cb,
+            )
         }
-        assertEquals("""[{"name":"DE","url":"u","value":9}]""", JsonParser.parseString(reply).asJsonObject.get("data").asString)
+        assertEquals(mapOf("u" to setOf("BAL", "DIRECT"), "own" to setOf("a", "b"), "other" to setOf("c")), asked.toMap())
+        val told = JsonParser.parseString(JsonParser.parseString(reply).asJsonObject.get("data").asString).asJsonArray
+            .map { it.asJsonObject }.map { it.get("url").asString to it.get("name").asString }.toSet()
+        assertEquals(setOf("u" to "BAL", "u" to "DIRECT", "own" to "a", "own" to "b", "other" to "c"), told)
         transport.shutdown()
     }
 

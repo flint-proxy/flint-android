@@ -56,6 +56,10 @@ const defaultTestUrl = 'https://www.gstatic.com/generate_204';
 // the upstream proxy URL might be reachable only through the tunnel.
 const defaultDirectTestUrl = 'http://www.msftncsi.com/ncsi.txt';
 
+/// The delay of a server the core gave no answer about; -1 is a server that
+/// did not answer the core.
+const delayNoAnswer = -2;
+
 String getDelayTestUrl({required String proxyName, required String testUrl}) {
   return proxyName == UsedProxy.DIRECT.value ? defaultDirectTestUrl : testUrl;
 }

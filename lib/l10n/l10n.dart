@@ -2119,6 +2119,16 @@ class AppLocalizations {
     return Intl.message('timeout', name: 'latencyTimeout', desc: '', args: []);
   }
 
+  /// `not tested`
+  String get latencyNoAnswer {
+    return Intl.message(
+      'not tested',
+      name: 'latencyNoAnswer',
+      desc: '',
+      args: [],
+    );
+  }
+
   /// `ms`
   String get latencyUnit {
     return Intl.message('ms', name: 'latencyUnit', desc: '', args: []);

@@ -161,6 +161,7 @@ void main() {
         for (final (server, check) in const [
           (IskraLatency.ms(142), HomeCheck.byRules),
           (IskraLatency.timeout(), HomeCheck.failed),
+          (IskraLatency.noAnswer(), HomeCheck.unconfirmed),
           (IskraLatency.measuring(), HomeCheck.checking),
           (IskraLatency.untested(), HomeCheck.checking),
         ]) {

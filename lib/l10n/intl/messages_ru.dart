@@ -2023,6 +2023,7 @@ class MessageLookup extends MessageLookupByLibrary {
     "ja": MessageLookupByLibrary.simpleMessage("Японский"),
     "justNow": MessageLookupByLibrary.simpleMessage("только что"),
     "latencyMeasuring": MessageLookupByLibrary.simpleMessage("измеряем"),
+    "latencyNoAnswer": MessageLookupByLibrary.simpleMessage("не проверено"),
     "latencyTest": MessageLookupByLibrary.simpleMessage("Проверить задержку"),
     "latencyTimeout": MessageLookupByLibrary.simpleMessage("таймаут"),
     "latencyUnit": MessageLookupByLibrary.simpleMessage("мс"),
