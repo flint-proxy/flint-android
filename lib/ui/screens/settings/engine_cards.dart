@@ -26,7 +26,10 @@ class _EngineCardsState extends ConsumerState<EngineCards> {
     // servers left out change with the profile, not with the connection.
     unawaited(
       Future(() {
-        if (mounted) ref.invalidate(runningCoreProvider);
+        if (!mounted) return;
+        ref.invalidate(runningCoreProvider);
+        // A core may have come out since the page was last open.
+        ref.invalidate(libraryReleasesProvider(kLibConcord));
       }),
     );
   }
@@ -52,7 +55,7 @@ class _EngineCardsState extends ConsumerState<EngineCards> {
 enum EngineOffer { none, use, download, update }
 
 /// [current] is the version it would run now, null when the phone has none;
-/// [release] the one this app was made with.
+/// [release] the one there is to download.
 EngineOffer engineOffer({
   required bool selected,
   required String? current,

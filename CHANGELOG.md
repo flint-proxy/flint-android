@@ -4,6 +4,10 @@ Stable releases of Flint (`io.github.oviron.flint`). Canary builds (`canary-<N>`
 
 ## [Unreleased]
 
+### Changed
+
+- **Concord updates without a new Flint:** the core's card offers the newest Concord that this version of Flint can run, from the releases of [libconcord-android](https://github.com/flint-proxy/libconcord-android), as the list of versions already did for mihomo. Before, it offered only the Concord that Flint was built with. When GitHub does not answer, that one can still be installed.
+
 ## v1.2.1 - 2026-12-31
 
 ### Fixed

@@ -1,3 +1,5 @@
+import 'package:collection/collection.dart';
+
 const kLibMihomo = 'mihomo';
 const kLibConcord = 'concord';
 
@@ -78,8 +80,8 @@ class LibraryRelease {
     this.sizeBytes = 0,
   });
 
-  /// The Concord this app was built with, which the stable APK downloads
-  /// instead of carrying: known without asking GitHub, down to its SHA-256.
+  /// The Concord this app was built with: known without asking GitHub, down to
+  /// its SHA-256.
   factory LibraryRelease.concord({
     required String version,
     required String sha256,
@@ -110,6 +112,18 @@ class LibraryRelease {
       bridgeAbi == expectedAbi &&
       abis.contains(deviceAbi);
 }
+
+/// The newest of [releases] that this app can run on this phone.
+LibraryRelease? newestRelease(
+  Iterable<LibraryRelease> releases, {
+  required int? expectedAbi,
+  required String deviceAbi,
+}) => releases
+    .where(
+      (r) => r.compatibleWith(expectedAbi: expectedAbi, deviceAbi: deviceAbi),
+    )
+    .sorted((a, b) => compareLibraryVersions(a.version, b.version))
+    .lastOrNull;
 
 class InstalledLibrary {
   final String label;
