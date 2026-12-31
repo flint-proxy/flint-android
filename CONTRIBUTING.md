@@ -49,6 +49,7 @@ The app talks to a core only through `CoreAdapter` (`android/service`), so mihom
 - A new action, or a change in what one answers, comes with a contract test. It must pass on both cores.
 - Where a core differs, fix its adapter or the core. A difference that stays on purpose is said in the test.
 - The repositories of the libraries run the same suite on a build before they release it, through `.github/workflows/core-contract.yaml`.
+- People update a core without updating Flint, so a new one must also work in the app they have. With `app: released` the workflow runs the suite of the latest stable release with the native libraries of the new build under the Kotlin side of the old one, as on a phone. A core that cannot pass it raises `bridgeABI`, and that release of Flint is no longer offered it.
 
 ### Generated code
 
