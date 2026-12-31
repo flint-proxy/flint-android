@@ -121,6 +121,47 @@ class DelayContractTest {
         assertTrue("/own" in net.http.asked)
     }
 
+    /** The delay the app shows for [name]: of the server it leads to, at the URL of the last group on the way. */
+    private fun shown(name: String, measured: Map<Pair<String, String>, Int>): Int? {
+        val proxies = rig.proxies()
+        var (at, url) = name to net.probe
+        while (true) {
+            val group = proxies.getAsJsonObject(at)
+            val now = group?.get("now")?.asString.orEmpty()
+            if (now.isEmpty()) return measured[at to url]
+            url = group.get("testUrl")?.asString.orEmpty().ifEmpty { net.probe }
+            at = now
+        }
+    }
+
+    @Test
+    fun groups_inside_groups_have_the_delay_of_the_server_they_lead_to() {
+        net.http.page("/nested", "", status = 204)
+        val own = "url: '${net.http.url}/nested', interval: 300, lazy: true"
+        rig.mustApply(
+            net.config(
+                groups = """
+                    - {name: PROXY, type: select, proxies: [MAIN, BAL, NORTH, SOUTH]}
+                    - {name: MAIN, type: fallback, proxies: [NORTH, SOUTH], $own, timeout: 3000}
+                    - {name: NORTH, type: url-test, proxies: [slow, fast], $own}
+                    - {name: SOUTH, type: url-test, proxies: ["$EMOJI", dead], $own}
+                    - {name: BAL, type: load-balance, proxies: [fast, slow], $own}
+                """,
+            ),
+        )
+        for (asked in listOf(listOf("PROXY"), listOf("PROXY", "MAIN", "NORTH", "SOUTH", "BAL"))) {
+            rig.events.clear()
+            val params = rig.params("group-names" to asked, "test-url" to net.probe, "timeout" to 5000)
+            val items = rig.call("testGroups", params, 40).parsed.asJsonArray.map { it.asJsonObject }
+            val result = items.associate { (it.get("name").asString to it.get("url").asString) to it.get("value").asInt }
+            for (name in listOf("PROXY", "MAIN", "NORTH", "SOUTH", "BAL")) {
+                assertTrue("$asked, $name: $result", (shown(name, result) ?: -1) > 0)
+            }
+            assertEquals("$asked: $result", -1, result["dead" to "${net.http.url}/nested"])
+            rig.until("the events") { delays().keys.containsAll(listOf("fast", "slow", "dead", EMOJI)) }
+        }
+    }
+
     companion object {
         private lateinit var net: Net
 

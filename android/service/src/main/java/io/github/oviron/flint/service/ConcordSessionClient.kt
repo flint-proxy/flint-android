@@ -166,7 +166,7 @@ internal class ConcordSessionClient(
     fun runDelayStream(
         request: ConcordActionMapper.RpcRequest,
         timeoutSeconds: Long,
-        olderCore: ConcordActionMapper.RpcRequest? = null,
+        onOlderCore: (() -> Unit)? = null,
         onComplete: (JsonArray) -> Unit,
     ) {
         val state = acquireSession()
@@ -185,8 +185,9 @@ internal class ConcordSessionClient(
             state = state,
             request = request,
             onRawResponse = { raw ->
-                if (olderCore != null && ConcordActionMapper.isMethodNotFound(raw)) {
-                    runInstead(olderCore, streamState, timeoutSeconds)
+                // A request the core does not know stands aside for those an older core does.
+                if (onOlderCore != null && ConcordActionMapper.isMethodNotFound(raw)) {
+                    if (complete(streamState)) runAsync(onOlderCore)
                     return@sendOnSession
                 }
                 val result = parseObject(raw)?.getAsJsonObject("result")
@@ -219,9 +220,24 @@ internal class ConcordSessionClient(
         )
     }
 
-    // A request the core does not know stands aside for the one an older core does.
-    private fun runInstead(older: ConcordActionMapper.RpcRequest, stream: DelayStreamState, timeoutSeconds: Long) {
-        if (complete(stream)) runAsync { runDelayStream(older, timeoutSeconds, onComplete = stream.onComplete) }
+    /** Runs [requests] side by side; [onComplete] gets all they told. */
+    fun runDelayStreams(
+        requests: List<ConcordActionMapper.RpcRequest>,
+        timeoutSeconds: Long,
+        onComplete: (JsonArray) -> Unit,
+    ) {
+        if (requests.isEmpty()) return onComplete(JsonArray())
+        val all = JsonArray()
+        var left = requests.size
+        for (request in requests) {
+            runDelayStream(request, timeoutSeconds) { items ->
+                val last = synchronized(all) {
+                    all.addAll(items)
+                    --left == 0
+                }
+                if (last) onComplete(all)
+            }
+        }
     }
 
     // Whether this call is the one that ends the stream.

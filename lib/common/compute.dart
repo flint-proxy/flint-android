@@ -148,7 +148,8 @@ Delay displayDelay(Delay delay) => delay.copyWith(
   url: getDelayTestUrl(proxyName: delay.name, testUrl: delay.url),
 );
 
-// A tile the core left unanswered stops spinning as a timeout.
+// A tile the core left unanswered stops spinning, and not as a timeout: that
+// would call a live server dead.
 List<Delay> settleDelays({
   required Iterable<Delay> pending,
   required List<Delay> results,
@@ -158,7 +159,7 @@ List<Delay> settleDelays({
     ...results,
     for (final delay in pending)
       if (!answered.contains((delay.url, delay.name)))
-        delay.copyWith(value: -1),
+        delay.copyWith(value: delayNoAnswer),
   ];
 }
 

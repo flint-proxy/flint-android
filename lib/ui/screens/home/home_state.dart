@@ -85,6 +85,7 @@ HomeCheck homeCheck(
       return switch (server) {
         LatencyMs() => HomeCheck.byRules,
         LatencyTimeout() => HomeCheck.failed,
+        LatencyNoAnswer() => HomeCheck.unconfirmed,
         _ => HomeCheck.checking,
       };
     }

@@ -292,6 +292,7 @@
   "latencyUntested": "Задержка не измерялась",
   "latencyMeasuring": "измеряем",
   "latencyTimeout": "таймаут",
+  "latencyNoAnswer": "не проверено",
   "latencyUnit": "мс",
   "latencyTest": "Проверить задержку",
   "pinAction": "Закрепить",

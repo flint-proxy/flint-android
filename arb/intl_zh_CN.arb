@@ -292,6 +292,7 @@
   "latencyUntested": "未测延迟",
   "latencyMeasuring": "测量中",
   "latencyTimeout": "超时",
+  "latencyNoAnswer": "未检测",
   "latencyUnit": "ms",
   "latencyTest": "测试延迟",
   "pinAction": "固定",

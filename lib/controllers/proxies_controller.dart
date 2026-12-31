@@ -252,7 +252,7 @@ class ProxiesController {
 
   /// Tests [testedGroups] the way the core picks: one round for the whole
   /// tree, after which an unpinned url-test group already sits on its fastest
-  /// member. A node the core leaves unanswered settles as a timeout.
+  /// member. A node the core leaves unanswered settles as [delayNoAnswer].
   Future<void> testGroupsDelay(List<Group> testedGroups) async {
     if (testedGroups.isEmpty) return;
     final allGroups = _ref.read(groupsProvider);

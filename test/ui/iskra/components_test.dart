@@ -1,3 +1,4 @@
+import 'package:flint/common/constant.dart';
 import 'package:flint/dev/iskra_gallery.dart';
 import 'package:flint/ui/iskra/iskra.dart';
 import 'package:material_ui/material_ui.dart';
@@ -414,6 +415,10 @@ void main() {
       expect(IskraLatency.fromDelay(null), const IskraLatency.untested());
       expect(IskraLatency.fromDelay(0), const IskraLatency.measuring());
       expect(IskraLatency.fromDelay(-1), const IskraLatency.timeout());
+      expect(
+        IskraLatency.fromDelay(delayNoAnswer),
+        const IskraLatency.noAnswer(),
+      );
       expect(IskraLatency.fromDelay(87), const IskraLatency.ms(87));
     });
   });
