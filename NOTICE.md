@@ -19,8 +19,8 @@ been developed independently since May 2026. The routing rule presets in
   (SHA-256 and OpenPGP signature). Its own notices cover the Go modules it
   bundles.
 - [concord-net/concord](https://github.com/concord-net/concord) (GPL-3.0), the
-  Rust proxy core, used through the `oviron/concord` fork and its signed
-  `libconcord-android` `.aar`.
+  Rust proxy core, used through the `oviron/concord` fork and the signed
+  `.aar` of [oviron/libconcord-android](https://github.com/oviron/libconcord-android).
 - [kr328/ClashMetaForAndroid](https://github.com/kr328/ClashMetaForAndroid)
   (GPL-3.0): reference patterns for the Android bridge.
 

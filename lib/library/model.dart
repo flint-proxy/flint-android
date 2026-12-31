@@ -43,8 +43,9 @@ int _compareDotted(String a, String b) {
   return pa.length.compareTo(pb.length);
 }
 
-String repoFor(String label) =>
-    label == kLibConcord ? 'oviron/concord' : 'oviron/libmihomo-android';
+String repoFor(String label) => label == kLibConcord
+    ? 'oviron/libconcord-android'
+    : 'oviron/libmihomo-android';
 
 /// The engine as its authors write it.
 String engineName(String label) => label == kLibConcord ? 'Concord' : 'mihomo';

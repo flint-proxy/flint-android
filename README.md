@@ -39,7 +39,7 @@ Flint runs its proxy core directly inside Android via **100% native JNI** — no
 | Where it is | Built into the app | Downloaded when you pick it (about 60 MB), signatures checked on the phone |
 | Memory | More | Less |
 | Protocols | Everything Flint can import | Most of it; a server with settings it does not support is skipped and named, the others work |
-| Source | [oviron/libmihomo-android](https://github.com/oviron/libmihomo-android) on [oviron/mihomo](https://github.com/oviron/mihomo) | [oviron/concord](https://github.com/oviron/concord), a fork of [concord-net/concord](https://github.com/concord-net/concord) |
+| Source | [oviron/libmihomo-android](https://github.com/oviron/libmihomo-android) on [oviron/mihomo](https://github.com/oviron/mihomo) | [oviron/libconcord-android](https://github.com/oviron/libconcord-android) on [oviron/concord](https://github.com/oviron/concord), a fork of [concord-net/concord](https://github.com/concord-net/concord) |
 
 Switch in Settings → Advanced → Core; profiles stay as they are. If Concord does not start, Flint runs mihomo and says so. Both cores are versioned `<upstream version>-flint.<build>`.
 
@@ -144,13 +144,14 @@ CI (`build.yaml`) runs formatting, static analysis, unit & widget tests, DCM dea
 
 ## Flint Ecosystem
 
-Flint is a small set of focused repositories. The apps and Android JNI bridge are standalone projects; the `mihomo`, `concord` and `utls` forks are **temporary patchsets** maintained only while upstream catches up on specific features (current browser TLS fingerprints and Xray-core 26.12.22 interoperability), and their patches are dropped as upstream merges them.
+Flint is a small set of focused repositories. The apps and the Android JNI bridges are standalone projects; the `mihomo`, `concord` and `utls` forks are **temporary patchsets** maintained only while upstream catches up on specific features (current browser TLS fingerprints and Xray-core 26.12.22 interoperability), and their patches are dropped as upstream merges them.
 
 ```mermaid
 flowchart LR
   FD["<b>oviron/flint</b><br/>macOS · Windows · Linux"] --> MH
   FA["<b>oviron/flint-android</b><br/>Android app"] --> LM["<b>oviron/libmihomo-android</b><br/>Android JNI .aar"]
-  FA --> CO["<b>oviron/concord</b><br/>Rust core, Android .aar"]
+  FA --> LC["<b>oviron/libconcord-android</b><br/>Android JNI .aar"]
+  LC --> CO["<b>oviron/concord</b><br/>Rust core"]
   LM --> MH["<b>oviron/mihomo</b><br/>temporary patchset"]
   MH --> UT["<b>oviron/utls</b><br/>temporary patchset"]
   MH -. "rebased onto" .-> UP["MetaCubeX/mihomo"]
@@ -163,7 +164,8 @@ flowchart LR
 | **[oviron/flint-android](https://github.com/oviron/flint-android)** | Android client (Flutter + Kotlin Material 3) | Standalone app |
 | **[oviron/libmihomo-android](https://github.com/oviron/libmihomo-android)** | Standalone Android JNI `.aar` library wrapping mihomo | Standalone library |
 | **[oviron/mihomo](https://github.com/oviron/mihomo)** | Patchset on `MetaCubeX/mihomo` | Temporary upstream bridge |
-| **[oviron/concord](https://github.com/oviron/concord)** | `concord-net/concord` with current fingerprints and an Android `.aar` | Follows upstream |
+| **[oviron/libconcord-android](https://github.com/oviron/libconcord-android)** | Standalone Android JNI `.aar` library embedding Concord | Standalone library |
+| **[oviron/concord](https://github.com/oviron/concord)** | `concord-net/concord` with current fingerprints and what Flint needs of a core | Follows upstream |
 | **[oviron/utls](https://github.com/oviron/utls)** | Firefox 158, Chrome 155, P-256 key-share & zstd CVE fixes | Temporary upstream bridge |
 
 ## Contributing & Security

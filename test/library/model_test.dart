@@ -199,7 +199,7 @@ void main() {
 
   test('the Concord to download is known by its version', () {
     final release = LibraryRelease.concord(
-      version: '0.1.1-flint.1',
+      version: '0.1.1-flint.4',
       sha256: 'ab',
       sizeBytes: 63,
       bridgeAbi: 1,
@@ -207,8 +207,8 @@ void main() {
     );
     expect(
       release.aarUrl,
-      'https://github.com/oviron/concord/releases/download/v0.1.1-flint.1/'
-      'libconcord-android-v0.1.1-flint.1.aar',
+      'https://github.com/oviron/libconcord-android/releases/download/'
+      'v0.1.1-flint.4/libconcord-android-v0.1.1-flint.4.aar',
     );
     expect(release.sigUrl, '${release.aarUrl}.sig');
     expect(
@@ -267,13 +267,10 @@ void main() {
   });
 
   group('repoFor', () {
-    test(
-      'maps concord to oviron/concord and mihomo to oviron/libmihomo-android',
-      () {
-        expect(repoFor(kLibConcord), 'oviron/concord');
-        expect(repoFor(kLibMihomo), 'oviron/libmihomo-android');
-        expect(repoFor('unknown'), 'oviron/libmihomo-android');
-      },
-    );
+    test('each core has the repository of its library', () {
+      expect(repoFor(kLibConcord), 'oviron/libconcord-android');
+      expect(repoFor(kLibMihomo), 'oviron/libmihomo-android');
+      expect(repoFor('unknown'), 'oviron/libmihomo-android');
+    });
   });
 }

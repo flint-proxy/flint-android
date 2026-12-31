@@ -4,6 +4,10 @@ Stable releases of Flint (`io.github.oviron.flint`). Canary builds (`canary-<N>`
 
 ## [Unreleased]
 
+### Changed
+
+- **Concord `v0.1.1-flint.4`:** it now also reads `GeoIP.dat`, for profiles with `geodata-mode`. Its Android library comes from a repository of its own, [oviron/libconcord-android](https://github.com/oviron/libconcord-android), where Flint looks for new versions from now on.
+
 ## v1.1.2 - 2026-12-31
 
 ### Fixed

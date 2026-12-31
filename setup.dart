@@ -22,9 +22,9 @@ const _hybridPubKeyPath =
 const _libmihomoVersion = '1.19.36-flint.2';
 const _libmihomoSha256 =
     'ca3d0f1718dc5a2b5a2832a06331fab7f1d66692bf23366c6c3d14f78d90705c';
-const _libconcordVersion = '0.1.1-flint.3';
+const _libconcordVersion = '0.1.1-flint.4';
 const _libconcordSha256 =
-    '34ab2ceac4870dd2c37f7557502888e7e15976d5c3073524c22c3b9f6ea9428d';
+    '76a04d051b793e3ab485623009ea1fee569e1968d475d8659d3fe13a4082b7a3';
 // The app's own BouncyCastle is in android/gradle/libs.versions.toml; keep both
 // on one version.
 const _bcprovJar = 'bcprov-jdk18on-1.87.jar';
@@ -83,7 +83,7 @@ class Build {
       label: 'concord',
       version: _libconcordVersion,
       sha256: _libconcordSha256,
-      releaseRepo: 'oviron/concord',
+      releaseRepo: 'oviron/libconcord-android',
       moduleBuildLibsDir: 'android/core/libs',
     ),
   ];
