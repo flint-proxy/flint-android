@@ -4,6 +4,8 @@ Stable releases of Flint (`io.github.oviron.flint`). Canary builds (`canary-<N>`
 
 ## [Unreleased]
 
+## v1.2.1 - 2026-12-31
+
 ### Fixed
 
 - **Control over adb:** `on` without a single profile now says that there is none, instead of that Flint did not turn on.
