@@ -8,8 +8,8 @@ import 'package:crypto/crypto.dart';
 import 'package:path/path.dart';
 import 'package:yaml/yaml.dart';
 
-// Fetches the pinned libmihomo .aar and checks its SHA-256, OpenPGP and hybrid
-// Ed25519/ML-DSA-65 signatures before Gradle builds from it.
+// Fetches the pinned libmihomo and libconcord .aar and checks their SHA-256,
+// OpenPGP and hybrid Ed25519/ML-DSA-65 signatures before Gradle builds from them.
 
 // The app ships the same keys to check downloaded cores: one copy, in its
 // assets, and the signer it pins in its installer.
@@ -76,14 +76,14 @@ class Build {
       label: 'mihomo',
       version: _libmihomoVersion,
       sha256: _libmihomoSha256,
-      releaseRepo: 'oviron/libmihomo-android',
+      releaseRepo: 'flint-proxy/libmihomo-android',
       moduleBuildLibsDir: 'android/core/libs',
     ),
     _PinnedAar(
       label: 'concord',
       version: _libconcordVersion,
       sha256: _libconcordSha256,
-      releaseRepo: 'oviron/libconcord-android',
+      releaseRepo: 'flint-proxy/libconcord-android',
       moduleBuildLibsDir: 'android/core/libs',
     ),
   ];
@@ -378,7 +378,8 @@ class BuildAndroidCommand extends Command<void> {
     argParser.addFlag(
       'aar-only',
       negatable: false,
-      help: 'Fetch and verify the pinned libmihomo .aar, build nothing.',
+      help:
+          'Fetch and verify the pinned libmihomo and libconcord .aar, build nothing.',
     );
   }
 

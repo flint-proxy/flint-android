@@ -51,7 +51,7 @@ object TelemetryEndpoints {
     const val FETCH_EVERY_MS = DAY_MS
 
     const val REMOTE_URL =
-        "https://api.github.com/repos/oviron/flint-android/contents/telemetry/endpoints.json?ref=main"
+        "https://api.github.com/repos/flint-proxy/flint-android/contents/telemetry/endpoints.json?ref=main"
 
     private const val MAX_DSN = 300
     private const val MAX_URL = 200

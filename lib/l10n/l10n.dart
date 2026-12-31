@@ -405,10 +405,10 @@ class AppLocalizations {
     return Intl.message('Core', name: 'core', desc: '', args: []);
   }
 
-  /// `Android mihomo proxy client. Open source, no ads, no telemetry.`
+  /// `Android proxy client on mihomo or Concord. Open source, no ads, nothing sent without your consent.`
   String get desc {
     return Intl.message(
-      'Android mihomo proxy client. Open source, no ads, no telemetry.',
+      'Android proxy client on mihomo or Concord. Open source, no ads, nothing sent without your consent.',
       name: 'desc',
       desc: '',
       args: [],
@@ -14440,10 +14440,10 @@ class AppLocalizations {
     );
   }
 
-  /// `Skips servers with settings it does not support`
+  /// `Servers with settings it does not support do not work`
   String get setEngineConcordGaps {
     return Intl.message(
-      'Skips servers with settings it does not support',
+      'Servers with settings it does not support do not work',
       name: 'setEngineConcordGaps',
       desc: '',
       args: [],

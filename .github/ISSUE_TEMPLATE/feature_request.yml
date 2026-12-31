@@ -6,7 +6,7 @@ body:
   - type: markdown
     attributes:
       value: |
-        Search the [existing issues](https://github.com/oviron/flint-android/issues?q=is%3Aissue) first and add to one if it matches.
+        Search the [existing issues](https://github.com/flint-proxy/flint-android/issues?q=is%3Aissue) first and add to one if it matches.
   - type: textarea
     id: description
     attributes:

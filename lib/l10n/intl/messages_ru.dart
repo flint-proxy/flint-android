@@ -752,7 +752,7 @@ class MessageLookup extends MessageLookupByLibrary {
     "daysAgo": m3,
     "delete": MessageLookupByLibrary.simpleMessage("Удалить"),
     "desc": MessageLookupByLibrary.simpleMessage(
-      "Android-клиент на основе mihomo. Открытый исходный код, без рекламы и телеметрии.",
+      "Android-клиент на ядре mihomo или Concord. Открытый исходный код, без рекламы, без отправки данных без вашего согласия.",
     ),
     "detectionTimeout": MessageLookupByLibrary.simpleMessage("таймаут"),
     "developerMode": MessageLookupByLibrary.simpleMessage("Режим разработчика"),
@@ -2600,7 +2600,7 @@ class MessageLookup extends MessageLookupByLibrary {
       "Молодое ядро, написано на Rust",
     ),
     "setEngineConcordGaps": MessageLookupByLibrary.simpleMessage(
-      "Пропускает серверы с настройками, которых не поддерживает",
+      "Серверы с настройками, которых не поддерживает, не работают",
     ),
     "setEngineConcordMemory": MessageLookupByLibrary.simpleMessage(
       "Занимает меньше памяти",

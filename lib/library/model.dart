@@ -44,8 +44,8 @@ int _compareDotted(String a, String b) {
 }
 
 String repoFor(String label) => label == kLibConcord
-    ? 'oviron/libconcord-android'
-    : 'oviron/libmihomo-android';
+    ? 'flint-proxy/libconcord-android'
+    : 'flint-proxy/libmihomo-android';
 
 /// The engine as its authors write it.
 String engineName(String label) => label == kLibConcord ? 'Concord' : 'mihomo';

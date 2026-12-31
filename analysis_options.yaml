@@ -6,8 +6,7 @@ analyzer:
     # - strict-casts surfaces ~96 errors at JSON boundaries (json.decode →
     #   typed call sites) that are contract-enforced at the caller.
     # - strict-inference flags ~190 places where Dart can't infer generic
-    #   type args (Map(), Future(), [], etc.) — mostly cosmetic noise from
-    #   a codebase that predates strict-mode.
+    #   type args (Map(), Future(), [], etc.) — mostly cosmetic noise.
     # strict-raw-types stays on: it catches the actually-dangerous `List`,
     # `Map`, `Future` declarations without type args.
     strict-raw-types: true

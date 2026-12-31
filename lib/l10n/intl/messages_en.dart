@@ -744,7 +744,7 @@ class MessageLookup extends MessageLookupByLibrary {
     "daysAgo": m3,
     "delete": MessageLookupByLibrary.simpleMessage("Delete"),
     "desc": MessageLookupByLibrary.simpleMessage(
-      "Android mihomo proxy client. Open source, no ads, no telemetry.",
+      "Android proxy client on mihomo or Concord. Open source, no ads, nothing sent without your consent.",
     ),
     "detectionTimeout": MessageLookupByLibrary.simpleMessage("timeout"),
     "developerMode": MessageLookupByLibrary.simpleMessage("Developer mode"),
@@ -2536,7 +2536,7 @@ class MessageLookup extends MessageLookupByLibrary {
       "A young core written in Rust",
     ),
     "setEngineConcordGaps": MessageLookupByLibrary.simpleMessage(
-      "Skips servers with settings it does not support",
+      "Servers with settings it does not support do not work",
     ),
     "setEngineConcordMemory": MessageLookupByLibrary.simpleMessage(
       "Takes less memory",

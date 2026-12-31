@@ -5,7 +5,7 @@ name: canary
 # Publish one by pushing any commit to the `canary` branch
 #   git push --force origin HEAD:canary
 # or by running this workflow on a branch that has it
-#   gh workflow run canary.yaml -R oviron/flint-android --ref <branch>
+#   gh workflow run canary.yaml -R flint-proxy/flint-android --ref <branch>
 # Each run N becomes the prerelease `canary-N` (version X.Y.Z-canary.N), tagged
 # on the commit it was built from. Stable `v*` releases are untouched: they
 # stay the repo's Latest release and the stable updater never reads prereleases.

@@ -32,7 +32,7 @@ const failedCheck = NetworkDetectionState(isLoading: false, ipInfo: null);
 const testRelease = AppRelease(
   version: '0.2.0',
   tagName: 'v0.2.0',
-  htmlUrl: 'https://github.com/oviron/flint-android/releases/tag/v0.2.0',
+  htmlUrl: 'https://github.com/flint-proxy/flint-android/releases/tag/v0.2.0',
   notes: '',
   assetName: 'Flint-0.2.0-android-arm64-v8a.apk',
   downloadUrl: 'https://example.invalid/Flint-0.2.0-android-arm64-v8a.apk',

@@ -4,7 +4,7 @@ name: core-contract
 # emulator with the real libraries. build.yaml runs it with the pinned ones;
 # the repository of a library calls it with the .aar it has just built:
 #
-#   uses: oviron/flint-android/.github/workflows/core-contract.yaml@main
+#   uses: flint-proxy/flint-android/.github/workflows/core-contract.yaml@main
 #   with: {core: concord, artifact: <artifact holding the .aar>}
 
 on:
@@ -40,7 +40,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-          repository: oviron/flint-android
+          repository: flint-proxy/flint-android
           # The caller's own commit in this repository, main for a library.
           ref: ${{ inputs.artifact != '' && 'main' || '' }}
       - name: Setup Java
