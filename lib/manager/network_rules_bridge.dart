@@ -19,6 +19,18 @@ import 'package:flint/providers/run_state.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+/// Hands the rules as they are now over to the service, for a caller that
+/// waits until it has them; the bridge does it by itself in a while.
+class NetworkRulesHandOver {
+  Future<void> Function()? _run;
+
+  Future<void> now() async => _run?.call();
+}
+
+final networkRulesHandOverProvider = Provider<NetworkRulesHandOver>(
+  (_) => NetworkRulesHandOver(),
+);
+
 class NetworkRulesBridge extends ConsumerStatefulWidget {
   final Widget child;
 
@@ -47,6 +59,7 @@ class _NetworkRulesBridgeState extends ConsumerState<NetworkRulesBridge> {
   @override
   void initState() {
     super.initState();
+    ref.read(networkRulesHandOverProvider)._run = _handOver;
     _plugin.setHandlers(onStatus: _onStatus, onSwitchProfile: _onSwitchProfile);
     ref.listenManual(networkRulesStreamProvider, (_, _) => _onRulesChanged());
     ref.listenManual(
@@ -171,6 +184,11 @@ class _NetworkRulesBridgeState extends ConsumerState<NetworkRulesBridge> {
           ),
         ),
       );
+
+  Future<void> _handOver() async {
+    await _onSettingsChanged();
+    await _onRulesChanged();
+  }
 
   Future<void> _onRulesChanged() async {
     await _rebakeMirror();

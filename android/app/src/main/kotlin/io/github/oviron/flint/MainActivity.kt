@@ -1,22 +1,13 @@
 package io.github.oviron.flint
 
 import android.app.ActivityManager
+import android.content.Context
 import android.graphics.Bitmap
 import android.os.Build
 import android.os.Bundle
 import android.view.WindowInsets
-import io.github.oviron.flint.common.GlobalState
+import io.github.oviron.flint.adb.HeadlessEngine
 import io.github.oviron.flint.common.isPirateIconEnabled
-import io.github.oviron.flint.plugins.AppPlugin
-import io.github.oviron.flint.plugins.FilePlugin
-import io.github.oviron.flint.plugins.LibraryPlugin
-import io.github.oviron.flint.plugins.NetworkRulesPlugin
-import io.github.oviron.flint.plugins.QrScannerPlugin
-import io.github.oviron.flint.plugins.ServicePlugin
-import io.github.oviron.flint.plugins.TelemetryPlugin
-import io.github.oviron.flint.plugins.TilePlugin
-import io.github.oviron.flint.plugins.TransferPlugin
-import io.github.oviron.flint.plugins.UpdatePlugin
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import kotlinx.coroutines.CoroutineScope
@@ -76,26 +67,19 @@ class MainActivity : FlutterActivity(),
         }
     }
 
+    // One a command of adb started without a screen, with what it holds.
+    override fun provideFlutterEngine(context: Context): FlutterEngine? = HeadlessEngine.take()
+
+    // Its engine goes with the screen, that one too.
+    override fun shouldDestroyEngineWithHost() = true
+
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
-        flutterEngine.plugins.add(AppPlugin())
-        flutterEngine.plugins.add(ServicePlugin())
-        flutterEngine.plugins.add(TilePlugin())
-        flutterEngine.plugins.add(NetworkRulesPlugin())
-        flutterEngine.plugins.add(LibraryPlugin())
-        flutterEngine.plugins.add(TransferPlugin())
-        flutterEngine.plugins.add(UpdatePlugin())
-        flutterEngine.plugins.add(FilePlugin())
-        flutterEngine.plugins.add(QrScannerPlugin())
-        flutterEngine.plugins.add(TelemetryPlugin())
-        State.flutterEngine = flutterEngine
+        attachFlint(flutterEngine)
     }
 
     override fun onDestroy() {
-        GlobalState.launch {
-            Service.setEventListener(null)
-        }
-        State.flutterEngine = null
+        detachFlint()
         cachedTaskIcon = null
         cachedPirateIcon = null
         lastTaskDescription = null

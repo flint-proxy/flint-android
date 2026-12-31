@@ -12,12 +12,17 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'application.dart';
 import 'common/common.dart';
+import 'common/shown.dart';
 
-Future<void> main() async {
+/// [args] hold [headlessArgument] when adb starts the app without a screen.
+Future<void> main(List<String> args) async {
   try {
     WidgetsFlutterBinding.ensureInitialized();
     final version = await system.version;
-    final container = await bootstrap(version);
+    final container = await bootstrap(
+      version,
+      shown: !args.contains(headlessArgument),
+    );
     HttpOverrides.global = FlintHttpOverrides();
     runApp(
       UncontrolledProviderScope(

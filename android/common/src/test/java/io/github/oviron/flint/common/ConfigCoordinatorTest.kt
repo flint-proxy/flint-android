@@ -143,7 +143,7 @@ class ConfigCoordinatorTest {
         assertEquals("new", config.file.readText())
         assertEquals(7L, config.appliedProfileId())
         assertEquals(op, config.acceptedGeneration())
-        assertEquals(listOf("accepted.json", "config.yaml", "config.yaml.generation"), files())
+        assertEquals(listOf("accepted-snapshot.json", "config.yaml", "config.yaml.generation"), files())
     }
 
     @Test
@@ -352,7 +352,7 @@ class ConfigCoordinatorTest {
         assertEquals("new", core.content)
         assertEquals("new", config.file.readText())
         assertEquals(7L, config.appliedProfileId())
-        assertEquals(listOf("accepted.json", "config.yaml", "config.yaml.generation"), files())
+        assertEquals(listOf("accepted-snapshot.json", "config.yaml", "config.yaml.generation"), files())
     }
 
     @Test

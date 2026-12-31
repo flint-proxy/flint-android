@@ -7,6 +7,7 @@ import 'package:flint/library/engine_switch.dart';
 import 'package:flint/providers/own_route.dart';
 import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:flint/common/common.dart';
+import 'package:flint/common/shown.dart';
 import 'package:flint/controllers/config_builder.dart';
 import 'package:flint/controllers/profiles_controller.dart';
 import 'package:flint/controllers/run_controller.dart';
@@ -81,7 +82,7 @@ class AppController {
     _hookErrors();
     if (!await _settingsReadable()) return false;
     if (!await _disclaimerAccepted()) return false;
-    _profiles.scheduleAutoUpdates();
+    whenShown(_ref, _profiles.scheduleAutoUpdates);
     await _askTelemetryConsent();
     await _run.connectCore();
     if (await _run.initCore()) {
@@ -96,7 +97,10 @@ class AppController {
     _ref.read(initProvider.notifier).value = true;
     // Once the launch has applied the profile and brought the tunnel up as
     // the settings say, so the check goes the way the app's requests go.
-    unawaited(_ref.read(appUpdateProvider.notifier).maybeAutoCheck());
+    whenShown(
+      _ref,
+      () => unawaited(_ref.read(appUpdateProvider.notifier).maybeAutoCheck()),
+    );
     return true;
   }
 
@@ -199,7 +203,11 @@ class AppController {
     // The app died while it replaced the core under a running tunnel.
     final resumes = await preferences.getTunnelToResume();
     final running = _ref.read(isStartProvider);
-    final starts = resumes || _ref.read(appSettingProvider).autoRun;
+    final autoRun = _ref.read(appSettingProvider).autoRun;
+    // Asked about by adb, the app connects nothing: it does once it is opened.
+    final shown = _ref.read(appShownProvider);
+    if (autoRun && !shown) whenShown(_ref, () => unawaited(_autoRun()));
+    final starts = resumes || autoRun && shown;
     if (!running && starts) await _rulesKnown();
     await _run.launchRun(
       on: running || starts,
@@ -209,6 +217,12 @@ class AppController {
     if (resumes && await preferences.getCoreChange() == null) {
       await preferences.setTunnelToResume(false);
     }
+  }
+
+  Future<void> _autoRun() async {
+    if (_ref.read(isStartProvider)) return;
+    await _rulesKnown();
+    await _run.want(true, source: WishSource.launch, stands: _rulesAllow);
   }
 
   // An own start decides on the network rules' current status, which the

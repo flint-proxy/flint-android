@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:dynamic_color/dynamic_color.dart';
 import 'package:flint/common/restore_transaction.dart';
+import 'package:flint/common/shown.dart';
 import 'package:flint/plugins/app.dart';
 import 'package:flint/providers/app.dart';
 import 'package:flint/providers/config.dart';
@@ -60,12 +61,14 @@ late final AppBuild appBuild;
 /// Builds the provider graph at launch: the system's colours, a restore cut
 /// off before, the stored settings brought up to date, the profiles and the
 /// last groups shown, and the strings of the language.
-Future<ProviderContainer> bootstrap(int version) => _Bootstrap().run(version);
+/// [shown]: whether the app starts on a screen ([appShownProvider]).
+Future<ProviderContainer> bootstrap(int version, {bool shown = true}) =>
+    _Bootstrap().run(version, shown);
 
 class _Bootstrap {
-  Future<ProviderContainer> run(int version) async {
+  Future<ProviderContainer> run(int version, bool shown) async {
     final colors = await _readSystemColors();
-    return await _initData(version, colors);
+    return await _initData(version, colors, shown);
   }
 
   Future<SystemColors> _readSystemColors() async {
@@ -89,7 +92,11 @@ class _Bootstrap {
     );
   }
 
-  Future<ProviderContainer> _initData(int version, SystemColors colors) async {
+  Future<ProviderContainer> _initData(
+    int version,
+    SystemColors colors,
+    bool shown,
+  ) async {
     final appState = AppState(
       brightness: WidgetsBinding.instance.platformDispatcher.platformBrightness,
       version: version,
@@ -120,6 +127,7 @@ class _Bootstrap {
       ...appStateOverrides,
       ...configOverrides,
       systemColorsProvider.overrideWithValue(colors),
+      if (!shown) appShownProvider.overrideWithBuild((_, _) => false),
     ];
     final container = ProviderContainer(overrides: overrides);
     final profiles = await database.profilesDao.all().get();

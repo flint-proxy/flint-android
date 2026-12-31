@@ -103,7 +103,7 @@ class AcceptedSnapshotTest {
 
     private fun home(): File = createTempDirectory("start").toFile().apply {
         File(this, "config.yaml").writeText("mixed-port: 7890\n")
-        File(this, "accepted.json").writeText(gson.toJson(accepted))
+        File(this, "accepted-snapshot.json").writeText(gson.toJson(accepted))
     }
 
     private fun settingsOf(dir: File): () -> SharedState = {
@@ -124,7 +124,7 @@ class AcceptedSnapshotTest {
         } catch (_: IllegalStateException) {
             // Cut short.
         }
-        assertEquals("Mobile", gson.fromJson(File(dir, "accepted.json").readText(), AcceptedSnapshot::class.java).profileName)
+        assertEquals("Mobile", gson.fromJson(File(dir, "accepted-snapshot.json").readText(), AcceptedSnapshot::class.java).profileName)
 
         // A turn of the coordinator settles what the crash left before it plans.
         PendingConfig(dir).recover()

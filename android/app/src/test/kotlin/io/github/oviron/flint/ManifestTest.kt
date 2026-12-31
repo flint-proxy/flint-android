@@ -124,6 +124,8 @@ class ManifestTest {
         ".LauncherPirate" to "",
         // Only a sibling build signed with Flint's key is answered (Siblings.isTrusted).
         ".transfer.ExportActivity" to "",
+        // adb's shell and root, checked by uid too (AdbProvider).
+        ".adb.AdbProvider" to "android.permission.DUMP",
         ".TileService" to "android.permission.BIND_QUICK_SETTINGS_TILE",
         // Flint's own broadcasts: a signature permission (common's manifest).
         ".BroadcastReceiver" to "\${applicationId}.permission.RECEIVE_BROADCASTS",

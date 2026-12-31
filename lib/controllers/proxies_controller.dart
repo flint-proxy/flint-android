@@ -144,7 +144,8 @@ class ProxiesController {
     _ref.read(delayDataSourceProvider.notifier).value = {};
   }
 
-  Future<void> changeProxy({
+  /// Returns why the core refused, '' when it did not.
+  Future<String> changeProxy({
     required String groupName,
     required String proxyName,
   }) async {
@@ -156,7 +157,7 @@ class ProxiesController {
     // app already stored the pick, so say why the node on screen is not live.
     if (error.isNotEmpty) {
       _ui.showNotifier(error);
-      return;
+      return error;
     }
     if (_ref.read(appSettingProvider).closeConnections) {
       _core.closeAllConnections();
@@ -164,6 +165,7 @@ class ProxiesController {
       _core.resetConnections();
     }
     _ref.read(checkIpNumProvider.notifier).add();
+    return '';
   }
 
   // Computed-selected group: tapping the active node clears the pin (toggle

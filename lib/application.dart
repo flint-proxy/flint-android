@@ -2,11 +2,14 @@ import 'dart:async';
 
 import 'package:cupertino_ui/cupertino_ui.dart'
     show GlobalCupertinoLocalizations;
+import 'package:flint/adb/commands.dart';
 import 'package:flint/common/common.dart';
+import 'package:flint/common/shown.dart';
 import 'package:flint/ui/ui_host.dart';
 import 'package:flint/enum/enum.dart';
 import 'package:flint/l10n/l10n.dart';
 import 'package:flint/manager/manager.dart';
+import 'package:flint/plugins/adb.dart';
 import 'package:flint/plugins/app.dart';
 import 'package:flint/models/models.dart';
 import 'package:flint/providers/providers.dart';
@@ -55,6 +58,7 @@ class ApplicationState extends ConsumerState<Application> {
   void initState() {
     super.initState();
     _controller.watchUnderlyingNetwork();
+    adb?.listen(ref.read(adbCommandsProvider).run);
     WidgetsBinding.instance.addPostFrameCallback((timeStamp) async {
       try {
         await _controller.launch();
@@ -135,12 +139,18 @@ class ApplicationState extends ConsumerState<Application> {
           home: child!,
         );
       },
-      child: const AppShell(),
+      // Started for adb, it has no screen to draw the pages for.
+      child: Consumer(
+        builder: (_, ref, _) => ref.watch(appShownProvider)
+            ? const AppShell()
+            : const SizedBox.shrink(),
+      ),
     );
   }
 
   @override
   void dispose() {
+    adb?.close();
     linkManager.destroy();
     unawaited(_controller.close());
     super.dispose();

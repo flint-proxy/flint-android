@@ -3,7 +3,7 @@ package io.github.oviron.flint.models
 import io.github.oviron.flint.common.corePortAt
 import io.github.oviron.flint.service.models.VpnOptions
 
-// What was accepted with config.yaml (PendingConfig's accepted.json): the
+// What was accepted with config.yaml (PendingConfig's accepted-snapshot.json): the
 // profile and its revision, its name and proxy picks, and the VPN options with
 // its app set. Written whole by the app's apply (lib/common/accepted.dart) or
 // by a switch without the app once the core takes the config, and read whole

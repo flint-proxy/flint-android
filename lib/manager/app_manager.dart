@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flint/controllers/run_controller.dart';
 import 'package:flint/controllers/proxies_controller.dart';
 import 'package:flint/common/common.dart';
+import 'package:flint/common/shown.dart';
 import 'package:flint/controller.dart';
 import 'package:flint/enum/enum.dart';
 import 'package:flint/models/models.dart';
@@ -39,7 +40,7 @@ class _AppStateManagerState extends ConsumerState<AppStateManager>
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     ref.listenManual(checkIpProvider, (prev, next) {
-      if (prev != next && next.init) {
+      if (prev != next && next.init && ref.read(appShownProvider)) {
         ref.read(networkDetectionProvider.notifier).startCheck();
       }
     });
@@ -117,6 +118,7 @@ class _AppStateManagerState extends ConsumerState<AppStateManager>
   @override
   Future<void> didChangeAppLifecycleState(AppLifecycleState state) async {
     commonPrint.log('$state');
+    ref.read(appShownProvider.notifier).update(state);
     if (state == AppLifecycleState.paused) {
       _isBackground = true;
     }
