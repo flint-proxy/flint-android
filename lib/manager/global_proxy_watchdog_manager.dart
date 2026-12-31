@@ -5,6 +5,7 @@ import 'package:flint/providers/plugins.dart';
 import 'package:flint/providers/own_route.dart';
 import 'package:flint/controllers/proxies_controller.dart';
 import 'package:flint/common/common.dart';
+import 'package:flint/common/shown.dart';
 import 'package:flint/core/core.dart';
 import 'package:flint/enum/enum.dart';
 import 'package:flint/models/models.dart';
@@ -44,7 +45,7 @@ class _GlobalProxyWatchdogManagerState
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
-    _startTicking();
+    if (ref.read(appShownProvider)) _startTicking();
   }
 
   void _startTicking() {
@@ -145,7 +146,7 @@ class _GlobalProxyWatchdogManagerState
   Future<void> _resetProxyPath() async {
     _log('global watchdog resetting stale proxy connections');
     _core.resetConnections();
-    _core.closeAllConnections();
+    unawaited(_core.closeAllConnections());
   }
 
   Future<void> _trySwitchGlobalProxy(String defaultTestUrl) async {

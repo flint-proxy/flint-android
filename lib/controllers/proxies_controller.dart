@@ -160,7 +160,7 @@ class ProxiesController {
       return error;
     }
     if (_ref.read(appSettingProvider).closeConnections) {
-      _core.closeAllConnections();
+      unawaited(_core.closeAllConnections());
     } else {
       _core.resetConnections();
     }

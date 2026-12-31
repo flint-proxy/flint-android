@@ -39,6 +39,12 @@ class _AppStateManagerState extends ConsumerState<AppStateManager>
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    // A screen may have taken the app over before this heard of it.
+    if (WidgetsBinding.instance.lifecycleState case final state?) {
+      Future.microtask(() {
+        if (mounted) ref.read(appShownProvider.notifier).update(state);
+      });
+    }
     ref.listenManual(checkIpProvider, (prev, next) {
       if (prev != next && next.init && ref.read(appShownProvider)) {
         ref.read(networkDetectionProvider.notifier).startCheck();

@@ -366,6 +366,14 @@ class PendingConfigTest {
     }
 
     @Test
+    fun `what an older version accepted since is taken after it is updated again`() {
+        val dir = home()
+        File(dir, "accepted.json").writeText(snapshot(4))
+        assertEquals(4L, PendingConfig.profileOf(config(dir).readAccepted()))
+        assertFalse(File(dir, "accepted.json").exists())
+    }
+
+    @Test
     fun `Concord's record is neither taken nor touched`() {
         val dir = folder.newFolder()
         val record = """{"version":1,"outcome":"accepted","body":{"generation":"c0"}}"""

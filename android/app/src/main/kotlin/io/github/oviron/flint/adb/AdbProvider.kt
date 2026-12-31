@@ -29,7 +29,7 @@ class AdbProvider : ContentProvider() {
         // Read on the binder's thread: anywhere else it is this app's own.
         requireShell(Binder.getCallingUid())
         val path = uri.path.orEmpty().trim('/')
-        if (mode != "r") return AdbInput.write(requireContext(), path)
+        if (mode != "r") return AdbInput.write(checkNotNull(context), path)
         val params = uri.queryParameterNames.associateWith { uri.getQueryParameter(it).orEmpty() }
         val (read, write) = ParcelFileDescriptor.createReliablePipe()
         GlobalState.launch {

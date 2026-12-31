@@ -58,7 +58,7 @@ void main() {
 
   test('help names the commands there are, and no others', () {
     final help = File(
-      'android/app/src/main/kotlin/io/github/oviron/flint/adb/AdbHelp.kt',
+      'android/app/src/main/kotlin/io/github/oviron/flint/adb/AdbCommand.kt',
     ).readAsStringSync();
     final named = RegExp(
       '^    "([a-z/]+)" to AdbCommand',
@@ -155,6 +155,8 @@ void main() {
     );
     expect(_code(await h.adb('rules/set', const {}, 'rules')), 'bad_input');
     expect(_code(await h.adb('rules/set')), 'no_input');
+    // No service runs here to act on them.
+    expect((swapped['result'] as _Answer).remove('acting'), isFalse);
     expect((await h.adb('rules'))['result'], swapped['result']);
   });
 

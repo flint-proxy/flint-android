@@ -46,17 +46,7 @@ class PendingConfig(private val dir: File, private val disk: Disk = SyncedDisk) 
     private val counter = File(dir, "$NAME.generation")
 
     init {
-        adoptEarlier()
-    }
-
-    // The snapshot under its earlier name, unless Concord's file took its place.
-    private fun adoptEarlier() {
-        if (accepted.exists()) return
-        val earlier = File(dir, SharedFiles.ACCEPTED_SNAPSHOT_BEFORE)
-        if (!earlier.isFile) return
-        val ours = runCatching { JsonParser.parseString(earlier.readText()).asJsonObject.has("profileId") }
-        // Left under the old name, it is tried again the next time.
-        if (ours.getOrDefault(false)) runCatching { disk.rename(earlier, accepted) }
+        adoptEarlierSnapshot(dir, accepted, disk)
     }
 
     // What the journal holds: a transaction (its generation), its state, the
@@ -273,4 +263,15 @@ class PendingConfig(private val dir: File, private val disk: Disk = SyncedDisk) 
             JsonParser.parseString(snapshot).asJsonObject.apply { addProperty(GENERATION, generation) }.toString()
         }.getOrDefault(snapshot)
     }
+}
+
+// The snapshot under its earlier name, unless Concord's file took its place.
+// One beside the new name is the newer: it moves away when it is adopted, so
+// only a version from before the change, gone back to, wrote it since. Left
+// under the old name by an error, it is tried again the next time.
+private fun adoptEarlierSnapshot(dir: File, accepted: File, disk: Disk) {
+    val earlier = File(dir, SharedFiles.ACCEPTED_SNAPSHOT_BEFORE)
+    if (!earlier.isFile) return
+    val ours = runCatching { JsonParser.parseString(earlier.readText()).asJsonObject.has("profileId") }
+    if (ours.getOrDefault(false)) runCatching { disk.rename(earlier, accepted) }
 }

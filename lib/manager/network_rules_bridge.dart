@@ -7,6 +7,7 @@ import 'package:flint/controllers/run_controller.dart';
 import 'package:flint/controllers/profile_applier.dart';
 import 'package:flint/controllers/network_rules_cache_controller.dart';
 import 'package:flint/common/common.dart';
+import 'package:flint/common/shown.dart';
 import 'package:flint/network_rules/mirror.dart';
 import 'package:flint/network_rules/engine.dart';
 import 'package:flint/network_rules/plugin.dart';
@@ -22,9 +23,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 /// Hands the rules as they are now over to the service, for a caller that
 /// waits until it has them; the bridge does it by itself in a while.
 class NetworkRulesHandOver {
-  Future<void> Function()? _run;
+  Future<bool> Function()? _run;
 
-  Future<void> now() async => _run?.call();
+  /// True once the service acts on them.
+  Future<bool> now() async => await _run?.call() ?? false;
 }
 
 final networkRulesHandOverProvider = Provider<NetworkRulesHandOver>(
@@ -76,6 +78,13 @@ class _NetworkRulesBridgeState extends ConsumerState<NetworkRulesBridge> {
       final before = previous?.value;
       if (before != null && next.hasValue && next.value != before) {
         unawaited(_rebakeMirror());
+      }
+    });
+    // Android may have kept the service of an app without a screen out of the
+    // foreground: started from one, it gets there.
+    ref.listenManual(appShownProvider, (_, _) {
+      if (ref.read(networkRulesSettingsProvider).enabled) {
+        unawaited(_plugin.setEnabled(true));
       }
     });
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -185,9 +194,16 @@ class _NetworkRulesBridgeState extends ConsumerState<NetworkRulesBridge> {
         ),
       );
 
-  Future<void> _handOver() async {
+  Future<bool> _handOver() async {
     await _onSettingsChanged();
     await _onRulesChanged();
+    if (!ref.read(networkRulesSettingsProvider).enabled) return false;
+    // The service says where the network stands soon after it has started.
+    for (var i = 0; i < 15; i++) {
+      if (await _plugin.getStatus() != null) return true;
+      await Future<void>.delayed(const Duration(milliseconds: 200));
+    }
+    return false;
   }
 
   Future<void> _onRulesChanged() async {

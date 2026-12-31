@@ -8,6 +8,7 @@ import android.os.IBinder
 import androidx.core.app.NotificationCompat
 import io.github.oviron.flint.AppIconHelper
 import io.github.oviron.flint.R
+import io.github.oviron.flint.common.GlobalState
 import io.github.oviron.flint.common.activeLaunchIntent
 import io.github.oviron.flint.common.isPirateIconEnabled
 import io.github.oviron.flint.common.lowImportanceChannel
@@ -21,11 +22,28 @@ class NetworkRulesService : Service() {
     override fun onCreate() {
         super.onCreate()
         instance = this
-        startForegroundCompat(NOTIFICATION_ID, buildNotification())
+        toForeground()
         NetworkRulesController.start(this)
     }
 
-    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int = START_STICKY
+    // Each start asks again: one from the open app may have what an earlier
+    // one, from the background, was refused.
+    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        toForeground()
+        return START_STICKY
+    }
+
+    // Android refuses it to a start from the background (after a boot, over adb,
+    // its own restart of the service) of an app that has no VPN consent yet. The
+    // rules then act while the process lives; thrown on, it would take the app
+    // down, and again at each restart.
+    private fun toForeground() {
+        try {
+            startForegroundCompat(NOTIFICATION_ID, buildNotification())
+        } catch (e: IllegalStateException) {
+            GlobalState.log("network-rules: not in the foreground: $e")
+        }
+    }
 
     override fun onDestroy() {
         if (instance === this) instance = null

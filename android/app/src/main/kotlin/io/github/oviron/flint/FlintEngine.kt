@@ -34,7 +34,9 @@ internal fun attachFlint(engine: FlutterEngine) {
     State.flutterEngine = engine
 }
 
-internal fun detachFlint() {
+// [engine] goes; one that took its place meanwhile, of a second screen, stays.
+internal fun detachFlint(engine: FlutterEngine?) {
+    if (State.flutterEngine !== engine) return
     GlobalState.launch {
         Service.setEventListener(null)
     }

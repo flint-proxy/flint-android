@@ -171,7 +171,10 @@ class FakeCore extends Fake implements CoreController {
   Future<void> resetTraffic() async => calls.add('core.resetTraffic');
 
   @override
-  void closeAllConnections() => calls.add('core.closeAllConnections');
+  Future<bool> closeAllConnections() async {
+    calls.add('core.closeAllConnections');
+    return true;
+  }
 
   @override
   void forwardHostLog({

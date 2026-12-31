@@ -13,7 +13,6 @@ import io.flutter.embedding.engine.FlutterEngine
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.launch
 
 class MainActivity : FlutterActivity(),
     CoroutineScope by CoroutineScope(SupervisorJob() + Dispatchers.Default) {
@@ -70,8 +69,10 @@ class MainActivity : FlutterActivity(),
     // One a command of adb started without a screen, with what it holds.
     override fun provideFlutterEngine(context: Context): FlutterEngine? = HeadlessEngine.take()
 
-    // Its engine goes with the screen, that one too.
-    override fun shouldDestroyEngineWithHost() = true
+    // Its engine goes with the screen, unless a command of adb is still on it.
+    override fun shouldDestroyEngineWithHost() = !engineKept
+
+    private var engineKept = false
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
@@ -79,7 +80,8 @@ class MainActivity : FlutterActivity(),
     }
 
     override fun onDestroy() {
-        detachFlint()
+        engineKept = HeadlessEngine.keep(flutterEngine)
+        if (!engineKept) detachFlint(flutterEngine)
         cachedTaskIcon = null
         cachedPirateIcon = null
         lastTaskDescription = null

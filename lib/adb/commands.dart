@@ -4,6 +4,7 @@ import 'dart:convert';
 import 'package:collection/collection.dart';
 import 'package:flint/adb/network_rules_json.dart';
 import 'package:flint/common/common.dart';
+import 'package:flint/controllers/config_updater.dart';
 import 'package:flint/controllers/profile_applier.dart';
 import 'package:flint/controllers/profile_write_controller.dart';
 import 'package:flint/controllers/profiles_controller.dart';
@@ -245,18 +246,19 @@ class AdbCommands {
     return _listProfiles();
   }
 
-  // The database takes its writes in turn, so an answered read is behind them;
-  // the settings are written now rather than in a moment: with the command
-  // over, Android may stop the process.
+  // On disk now rather than in a moment: with the command over, Android may
+  // stop the process.
   Future<void> _kept() async {
-    await _ref.read(databaseProvider).profilesDao.all().get();
+    await _ref.read(profilesProvider.notifier).written;
     await preferences.whenConfigFree();
-    await preferences.saveConfig(_ref.read(configProvider));
+    if (!await preferences.saveConfig(_ref.read(configProvider))) {
+      throw const AdbError('not_kept', 'done, but the settings were not saved');
+    }
   }
 
   // ---- Network rules
 
-  Future<Object?> _listRules() async {
+  Future<Map<String, Object?>> _listRules() async {
     final settings = _ref.read(networkRulesSettingsProvider);
     final rules = await _ref
         .read(databaseProvider)
@@ -286,8 +288,8 @@ class AdbCommands {
     if (set.enabled case final enabled?) settings.setEnabled(enabled);
     await _kept();
     // The service reads the rules from a file of its own.
-    await _ref.read(networkRulesHandOverProvider).now();
-    return _listRules();
+    final acting = await _ref.read(networkRulesHandOverProvider).now();
+    return {'acting': acting, ...await _listRules()};
   }
 
   // ---- Groups and connections
@@ -326,6 +328,8 @@ class AdbCommands {
     );
     if (refusal.isNotEmpty) throw AdbError('refused', refusal);
     await _kept();
+    // For the next start without the app, which runs what was accepted.
+    await _ref.read(configUpdaterProvider).publishAcceptedSettings();
     return {'name': name, 'now': (await _group(name)).now};
   }
 
@@ -393,7 +397,10 @@ class AdbCommands {
   }
 
   Future<Object?> _closeConnections(String? id) async {
-    id == null ? _core.closeAllConnections() : _core.closeConnection(id);
+    final closed = id == null
+        ? await _core.closeAllConnections()
+        : await _core.closeConnection(id);
+    if (!closed) throw const AdbError('no_answer', 'the core closed nothing');
     return null;
   }
 }

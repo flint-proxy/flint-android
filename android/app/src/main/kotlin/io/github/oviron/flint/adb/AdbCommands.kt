@@ -104,8 +104,8 @@ internal object AdbCommands {
         if (options.enable && VpnService.prepare(app) != null) {
             throw AdbError(
                 "consent_required",
-                "Android has not let Flint run a VPN yet. Turn it on once in the app, " +
-                    "or: adb shell appops set ${app.packageName} ACTIVATE_VPN allow",
+                "Android has not let Flint run a VPN yet. Turn it on once in the app, or, where the phone " +
+                    "lets adb do it: adb shell appops set ${app.packageName} ACTIVATE_VPN allow",
             )
         }
         move(on = true)
@@ -114,28 +114,32 @@ internal object AdbCommands {
 
     private suspend fun turnOff(): Map<String, Any?> {
         sync()
-        if (State.runState != RunState.STOP) move(on = false)
+        // Asked for with nothing running too: it ends a start still to come.
+        move(on = false)
         return status()
     }
 
-    // With the app open its own lane carries the wish out and says when it is
-    // done; without it the service's state does.
+    // With the app open its own lane carries the wish out; without it State
+    // does. The start itself comes after either has answered.
     private suspend fun move(on: Boolean) {
         val wanted = if (on) RunState.START else RunState.STOP
         if (State.flutterEngine != null) {
             HeadlessEngine.use { it.run(if (on) "on" else "off", emptyMap(), null) }
         } else if (on) {
             State.handleStartServiceAction(RunCause.User)
-            withTimeoutOrNull(START_BEGINS_MS) { State.runStateFlow.first { it.state != RunState.STOP } }
         } else {
             State.handleStopServiceAction(RunCause.User)
         }
+        if (on) withTimeoutOrNull(START_BEGINS_MS) { State.runStateFlow.first { it.state != RunState.STOP } }
         val settled = withTimeoutOrNull(SETTLE_MS) {
             State.runStateFlow.first { it.state == wanted || on && it.state == RunState.STOP }.state
         }
         if (settled == wanted) return
         val why = if (on) Service.startError() else null
-        throw AdbError(if (on) "start_failed" else "stop_failed", why?.takeIf { it.isNotEmpty() } ?: "it did not come to be")
+        throw AdbError(
+            if (on) "start_failed" else "stop_failed",
+            why?.takeIf { it.isNotEmpty() } ?: "Flint did not turn ${if (on) "on" else "off"}; its log says more",
+        )
     }
 
     private const val START_BEGINS_MS = 5_000L

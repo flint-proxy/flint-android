@@ -2,6 +2,7 @@ import 'dart:async';
 import 'package:flint/controllers/run_controller.dart';
 import 'package:flint/controllers/config_updater.dart';
 import 'package:flint/common/common.dart';
+import 'package:flint/common/shown.dart';
 import 'package:flint/ui/ui_host.dart';
 import 'package:flint/core/core.dart';
 import 'package:flint/enum/enum.dart';
@@ -62,6 +63,10 @@ class _AndroidContainerState extends ConsumerState<AndroidManager>
     ) {
       app?.updateExcludeFromRecents(next);
     }, fireImmediately: true);
+    // Of the task of a screen, which there was none of until now.
+    ref.listenManual(appShownProvider, (_, _) {
+      app?.updateExcludeFromRecents(ref.read(appSettingProvider).hidden);
+    });
     // At launch and on every change of the answer, wherever it comes from
     // (the question, settings, the crash card, a restored backup).
     ref.listenManual(

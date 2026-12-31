@@ -3,6 +3,7 @@ package io.github.oviron.flint.adb
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.embedding.engine.dart.DartExecutor.DartEntrypoint
 import io.github.oviron.flint.RunState
+import io.github.oviron.flint.Service
 import io.github.oviron.flint.State
 import io.github.oviron.flint.attachFlint
 import io.github.oviron.flint.common.GlobalState
@@ -60,10 +61,20 @@ internal object HeadlessEngine {
         leaving?.cancel()
     }
 
+    // From a screen that goes: true while commands run on its engine, which
+    // then stays without a screen until they are done.
+    fun keep(left: FlutterEngine?): Boolean {
+        if (users == 0 || left == null || State.flutterEngine !== left) return false
+        engine = left
+        return true
+    }
+
     private fun start(): FlutterEngine = FlutterEngine(GlobalState.application).also {
         GlobalState.log("the app starts without a screen, for adb")
         engine = it
         attachFlint(it)
+        // Not in front: it draws nothing and polls nothing.
+        it.lifecycleChannel.appIsPaused()
         it.dartExecutor.executeDartEntrypoint(DartEntrypoint.createDefault(), listOf(HEADLESS))
     }
 
@@ -71,8 +82,10 @@ internal object HeadlessEngine {
         leaving = scope.launch {
             do delay(KEPT_MS) while (State.runState == RunState.PENDING)
             val left = take() ?: return@launch
-            detachFlint()
+            detachFlint(left)
             left.destroy()
+            // With nothing running, the service's process has no more to do either.
+            if (State.runState == RunState.STOP) Service.unbind()
             GlobalState.log("the app without a screen is gone")
         }
     }
