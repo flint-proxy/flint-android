@@ -78,6 +78,7 @@ Looking for macOS, Windows, or Linux? See the companion desktop client: **[flint
 - **Unified interface & in-place editor:** Home, Servers, Editor, Settings, and Diagnostics on one design system. Edit Lists, Scenarios, per-app rules, nodes, groups, overrides, and raw YAML in place over a lossless round-trip, with core validation before saving.
 - **Per-profile app routing & atomic VPN rebuilds:** *All*, *Selected*, or *Except* modes applied by Android itself, with atomic VPN-to-VPN tunnel rebuilds (no traffic leak window when rules or options change).
 - **Network Rules & Live Updates:** a background observer that automatically toggles VPN or switches profiles based on your current network (*Named Wi-Fi*, *Any Wi-Fi*, *Any Cellular*), plus Live Updates in the status bar chip and on the lock screen (Android 16 QPR1 and newer).
+- **Scripts & AI agents:** a computer on the other end of `adb` can turn Flint on and off and manage profiles, network rules and servers, with the screen off and the app closed. See [Control over adb](docs/adb.md).
 - **Choice of core & bundled GeoSite:** mihomo with current browser fingerprints (such as `chrome155`) out of the box, or Concord in two taps, each updatable on its own in Settings. Ships with a bundled GeoSite baseline + background auto-update so the first connection never stalls when GitHub is blocked.
 - **Subscriptions & quotas:** Xray/V2Ray, sing-box, SIP008, and `proxies:`-only Clash YAML subscription ingest with per-group organization and traffic/expiry quota display, plus passthrough for full Clash configs.
 - **Built-in diagnostics:** live history of resolved DNS queries, on-demand IP quality & exit check over HTTPS-only sources (works even on strict `MATCH,REJECT` profiles), a configurable tunnel MTU, and support for the Android 17 local-network permission.
@@ -102,6 +103,16 @@ Or install via ADB:
 ```bash
 adb install -r Flint-<version>-android-arm64-v8a.apk
 ```
+
+### Control from a computer
+
+With `adb` connected, one line asks Flint anything it can do, and the answer is JSON ([all commands](docs/adb.md)):
+
+```bash
+adb shell "content read --uri 'content://io.github.oviron.flint.adb/status'"
+```
+
+With [Flint for desktop](https://github.com/flint-proxy/flint) installed, `flintctl phone status` does the same, and `flintctl mcp` gives it to an AI agent such as Claude Code or Codex.
 
 ### Release channels
 

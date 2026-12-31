@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
 # Boot-smoke one APK on an emulator: install it, start its launcher entry,
 # wait until the app's own window has the focus (the splash screen is gone),
-# then watch it for a while. Fails on a crash of the app or of its :remote
-# process (the crash buffer: Java exceptions, native aborts, JNI and ART
-# checks), or if the app is not running at the end. Catches R8-keep and JNI
-# signature drift.
+# then watch it for a while, and ask it over adb once it is closed. Fails on a
+# crash of the app or of its :remote process (the crash buffer: Java
+# exceptions, native aborts, JNI and ART checks), or if the app is not running
+# at the end. Catches R8-keep and JNI signature drift.
 #
 #   apk_smoke.sh <apk>
 #
@@ -80,4 +80,14 @@ if ! alive; then
   echo "::error::process $pkg not running ${observe_s}s after its main screen"
   exit 1
 fi
+
+# Control over adb with the app closed: the provider starts the process, and
+# the service is asked without the app's own code.
+adb shell am force-stop "$pkg"
+answer=$(adb shell "content read --uri 'content://$pkg.adb/status'")
+if ! grep -q '"ok":true.*"state":"off"' <<<"$answer"; then
+  echo "::error::no answer over adb: $answer"
+  exit 1
+fi
+if crashed; then exit 1; fi
 echo "APK smoke OK: $pkg reached its main screen and stayed up, no crash"

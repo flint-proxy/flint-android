@@ -397,7 +397,7 @@ class ProfileApplier {
       // The core keeps open connections across configs, so the last
       // profile's would go on through its servers.
       if (previousProfileId != null && previousProfileId != appliedProfileId) {
-        _core.closeAllConnections();
+        unawaited(_core.closeAllConnections());
       }
       if (applied) {
         _ref

@@ -14,7 +14,7 @@ import 'print.dart';
 // Files in the home dir the Android side writes and this side reads; their
 // names are SharedFiles.kt's too. The snapshot accepted with config.yaml
 // (PendingConfig.kt), and the mark that the core may run something else.
-const acceptedSnapshotFileName = 'accepted.json';
+const acceptedSnapshotFileName = 'accepted-snapshot.json';
 const acceptedUnknownFileName = 'accepted.unknown';
 
 // The apps the running tunnel was established with (Ext.kt).

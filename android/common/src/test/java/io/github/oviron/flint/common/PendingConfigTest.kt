@@ -53,7 +53,7 @@ class PendingConfigTest {
     private fun home(withConfig: String? = "old"): File = folder.newFolder().also { dir ->
         withConfig?.let {
             File(dir, "config.yaml").writeText(it)
-            File(dir, "accepted.json").writeText(snapshot(3))
+            File(dir, "accepted-snapshot.json").writeText(snapshot(3))
         }
     }
 
@@ -83,7 +83,7 @@ class PendingConfigTest {
             }
             val pair = recovered(dir)
             assertTrue("power loss at step $at left $pair", pair == old || pair == new)
-            assertEquals("step $at", listOf("accepted.json", "config.yaml"), files(dir) - "accepted.unknown")
+            assertEquals("step $at", listOf("accepted-snapshot.json", "config.yaml"), files(dir) - "accepted.unknown")
             seen += pair
         }
         // The last step can still be lost: until then, the old pair stands.
@@ -103,7 +103,7 @@ class PendingConfigTest {
         assertEquals("new", config.file.readText())
         assertEquals(snapshot(7), config.readAccepted())
         assertEquals(7L, config.appliedProfileId())
-        assertEquals(listOf("accepted.json", "config.yaml"), files(dir))
+        assertEquals(listOf("accepted-snapshot.json", "config.yaml"), files(dir))
     }
 
     @Test
@@ -151,7 +151,7 @@ class PendingConfigTest {
         } catch (_: PowerLoss) {
             // After the committed journal, before the snapshot.
         }
-        assertEquals(snapshot(3), File(dir, "accepted.json").readText())
+        assertEquals(snapshot(3), File(dir, "accepted-snapshot.json").readText())
         assertEquals("new" to 9L, recovered(dir))
     }
 
@@ -164,7 +164,7 @@ class PendingConfigTest {
         assertEquals("old", config.file.readText())
         assertEquals(snapshot(3), config.readAccepted())
         assertEquals(3L, config.appliedProfileId())
-        assertEquals(listOf("accepted.json", "config.yaml"), files(dir))
+        assertEquals(listOf("accepted-snapshot.json", "config.yaml"), files(dir))
     }
 
     @Test
@@ -191,7 +191,7 @@ class PendingConfigTest {
         assertEquals("newer", config.file.readText())
         assertEquals(8L, config.appliedProfileId())
         assertEquals(2L, config.acceptedGeneration())
-        assertEquals(listOf("accepted.json", "config.yaml"), files(dir))
+        assertEquals(listOf("accepted-snapshot.json", "config.yaml"), files(dir))
     }
 
     @Test
@@ -311,7 +311,7 @@ class PendingConfigTest {
         val dir = home("current")
         File(dir, "config.yaml.before").writeText("stale")
         assertEquals("current" to 3L, recovered(dir))
-        assertEquals(listOf("accepted.json", "config.yaml"), files(dir))
+        assertEquals(listOf("accepted-snapshot.json", "config.yaml"), files(dir))
     }
 
     @Test
@@ -332,7 +332,7 @@ class PendingConfigTest {
         config.commit(1)
         assertEquals("mixed-port: 7891", config.file.readText())
         assertEquals("""{"profileId":3,"port":7891}""", config.readAccepted())
-        assertEquals(listOf("accepted.json", "config.yaml"), files(dir))
+        assertEquals(listOf("accepted-snapshot.json", "config.yaml"), files(dir))
     }
 
     @Test
@@ -345,7 +345,7 @@ class PendingConfigTest {
         // A first snapshot does not replace one accepted already.
         config.writeAccepted(snapshot(5), onlyIfAbsent = true)
         assertEquals("""{"profileId":3,"ipv6":true}""", config.readAccepted())
-        assertEquals(listOf("accepted.json", "config.yaml"), files(dir))
+        assertEquals(listOf("accepted-snapshot.json", "config.yaml"), files(dir))
     }
 
     @Test
@@ -353,5 +353,34 @@ class PendingConfigTest {
         assertNull(PendingConfig.profileOf("{not json"))
         assertNull(PendingConfig.profileOf("""{"profileId":null}"""))
         assertEquals(333283346308141056L, PendingConfig.profileOf("""{"profileId":333283346308141056}"""))
+    }
+
+    // Up to 1.1.3 the snapshot was accepted.json, which is also what Concord
+    // calls its own record of the config it took.
+    @Test
+    fun `the snapshot moves to a name of its own`() {
+        val dir = folder.newFolder()
+        File(dir, "accepted.json").writeText(snapshot(3))
+        assertEquals(snapshot(3), config(dir).readAccepted())
+        assertEquals(listOf("accepted-snapshot.json"), files(dir))
+    }
+
+    @Test
+    fun `what an older version accepted since is taken after it is updated again`() {
+        val dir = home()
+        File(dir, "accepted.json").writeText(snapshot(4))
+        assertEquals(4L, PendingConfig.profileOf(config(dir).readAccepted()))
+        assertFalse(File(dir, "accepted.json").exists())
+    }
+
+    @Test
+    fun `Concord's record is neither taken nor touched`() {
+        val dir = folder.newFolder()
+        val record = """{"version":1,"outcome":"accepted","body":{"generation":"c0"}}"""
+        File(dir, "accepted.json").writeText(record)
+        assertNull(config(dir).readAccepted())
+        config(dir).writeAccepted(snapshot(3))
+        assertEquals(record, File(dir, "accepted.json").readText())
+        assertEquals(3L, PendingConfig.profileOf(config(dir).readAccepted()))
     }
 }

@@ -24,6 +24,11 @@ Stream<List<Rule>> addedRuleStream(Ref ref, int profileId) {
 class Profiles extends _$Profiles {
   Database get _db => ref.read(databaseProvider);
 
+  Future<void> _written = Future.value();
+
+  /// Done once the last change is on disk; fails as its write did.
+  Future<void> get written => _written;
+
   @override
   List<Profile> build() {
     return ref.watch(profilesStreamProvider).value ?? [];
@@ -32,13 +37,13 @@ class Profiles extends _$Profiles {
   void put(Profile profile) {
     final (:profiles, :added) = state.copyAndAddProfile(profile);
     state = profiles;
-    _db.profiles.put(added.toCompanion());
+    _written = _db.profiles.put(added.toCompanion());
   }
 
   void del(int id) {
     final newProfiles = state.where((element) => element.id != id).toList();
     state = newProfiles;
-    _db.deleteProfile(id);
+    _written = _db.deleteProfile(id);
   }
 
   void updateProfile(int profileId, Profile Function(Profile profile) builder) {

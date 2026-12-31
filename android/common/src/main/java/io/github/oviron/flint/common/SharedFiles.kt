@@ -21,7 +21,11 @@ object SharedFiles {
 
     // In filesDir: the snapshot accepted with config.yaml, and the mark that
     // the core may run something else (PendingConfig; lib/common/accepted.dart).
-    const val ACCEPTED_SNAPSHOT = "accepted.json"
+    const val ACCEPTED_SNAPSHOT = "accepted-snapshot.json"
+
+    // Its name up to 1.1.3, which Concord gives a file of its own in the same
+    // folder: a start without the app then left Flint with no profile to run.
+    const val ACCEPTED_SNAPSHOT_BEFORE = "accepted.json"
     const val ACCEPTED_UNKNOWN = "accepted.unknown"
 
     // In filesDir: the apps the running tunnel was established with, which

@@ -147,13 +147,9 @@ class CoreController {
     await _interface.unsubscribeConnections();
   }
 
-  void closeConnection(String id) {
-    _interface.closeConnection(id);
-  }
+  Future<bool> closeConnection(String id) => _interface.closeConnection(id);
 
-  void closeAllConnections() {
-    _interface.closeAllConnections();
-  }
+  Future<bool> closeAllConnections() => _interface.closeAllConnections();
 
   void resetConnections() {
     _interface.resetConnections();

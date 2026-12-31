@@ -18,6 +18,12 @@ abstract final class ServiceMethod {
   static const startFailed = 'startFailed';
 }
 
+abstract final class AdbMethod {
+  static const listening = 'listening';
+  // Inbound (Kotlin → Dart)
+  static const run = 'run';
+}
+
 abstract final class LibraryMethod {
   static const expectedBridgeAbi = 'expectedBridgeAbi';
   static const bundledVersions = 'bundledVersions';

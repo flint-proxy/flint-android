@@ -4,6 +4,17 @@ Stable releases of Flint (`io.github.oviron.flint`). Canary builds (`canary-<N>`
 
 ## [Unreleased]
 
+## v1.2.0 - 2026-12-31
+
+### Added
+
+- **Control from a computer:** over `adb`, a script or an AI agent can now turn Flint on and off, add, replace and switch profiles, set network rules, pick servers and measure them, with the screen off and the app closed. Answers are JSON. Only adb and root are answered, and no answer carries keys or addresses of servers. See [Control over adb](docs/adb.md). The desktop Flint 0.9.0 does the same with `flintctl phone`, and offers it to AI agents with `flintctl mcp`.
+
+### Fixed
+
+- **The tile with Concord:** after Flint was turned on from the tile, the widget or a network rule with the app closed, the next such start did nothing until the app was opened. Concord kept its own record in a file of the same name as Flint's, and Flint no longer knew which profile to run.
+- **Network rules after a restart:** when Android did not let the network rules' service into the foreground, as may be right after the phone starts, Flint stopped with an error. It now goes on, and the service moves to the foreground when the app is opened.
+
 ## v1.1.3 - 2026-12-31
 
 ### Fixed

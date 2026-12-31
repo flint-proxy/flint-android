@@ -5,11 +5,11 @@ import java.io.File
 import java.io.IOException
 
 // What a start without the app runs is one accepted snapshot in [dir]:
-// config.yaml, the config the core loads, and accepted.json, what was accepted
+// config.yaml, the config the core loads, and accepted-snapshot.json, what was accepted
 // with it (the profile and its revision, picks and VPN options, its app set
 // included; a JSON object whose "profileId" names the profile), stamped with
 // the generation the core took the config as. Both change together, only for
-// a config the core took, and accepted.json is never written over in part:
+// a config the core took, and accepted-snapshot.json is never written over in part:
 // each version replaces the last whole. A transaction keeps them so through a
 // crash or a power loss at any point, each step on disk before the next
 // ([Disk]):
@@ -19,7 +19,7 @@ import java.io.IOException
 //    snapshot) and puts the candidate config in place, all before the core is
 //    asked.
 // 2. [commit] writes the journal again as "committed", then [settle]s: the
-//    snapshot the journal holds becomes accepted.json, then the copy and the
+//    snapshot the journal holds becomes accepted-snapshot.json, then the copy and the
 //    journal go. The journal is the last to go, so a settle cut short at any
 //    step is done again from it. [rollback] puts back the copy, or no file when
 //    there was none, and drops the journal.
@@ -44,6 +44,10 @@ class PendingConfig(private val dir: File, private val disk: Disk = SyncedDisk) 
     private val before = File(dir, "$NAME.before")
     private val journal = File(dir, "$NAME.journal")
     private val counter = File(dir, "$NAME.generation")
+
+    init {
+        adoptEarlierSnapshot(dir, accepted, disk)
+    }
 
     // What the journal holds: a transaction (its generation), its state, the
     // snapshot it accepts once committed and the port claim it leaves should
@@ -259,4 +263,15 @@ class PendingConfig(private val dir: File, private val disk: Disk = SyncedDisk) 
             JsonParser.parseString(snapshot).asJsonObject.apply { addProperty(GENERATION, generation) }.toString()
         }.getOrDefault(snapshot)
     }
+}
+
+// The snapshot under its earlier name, unless Concord's file took its place.
+// One beside the new name is the newer: it moves away when it is adopted, so
+// only a version from before the change, gone back to, wrote it since. Left
+// under the old name by an error, it is tried again the next time.
+private fun adoptEarlierSnapshot(dir: File, accepted: File, disk: Disk) {
+    val earlier = File(dir, SharedFiles.ACCEPTED_SNAPSHOT_BEFORE)
+    if (!earlier.isFile) return
+    val ours = runCatching { JsonParser.parseString(earlier.readText()).asJsonObject.has("profileId") }
+    if (ours.getOrDefault(false)) runCatching { disk.rename(earlier, accepted) }
 }

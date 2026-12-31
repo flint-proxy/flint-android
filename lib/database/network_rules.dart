@@ -78,6 +78,20 @@ class NetworkRulesDao extends DatabaseAccessor<Database>
     });
   }
 
+  /// Puts [rules] in place of the rules there are, in their order. A rule
+  /// keeps its id when it names one of them; any other gets a new one.
+  Future<void> replaceAll(List<NetworkRule> rules) => transaction(() async {
+    final stored = {for (final rule in await watchAll().first) rule.id};
+    await delete(networkRules).go();
+    for (final (i, rule) in rules.indexed) {
+      await upsert(
+        rule
+            .copyWith(id: stored.remove(rule.id) ? rule.id : 0, priority: i)
+            .toCompanion(),
+      );
+    }
+  });
+
   // Highest stored priority, or -1 when empty, so max + 1 = 0 for the first
   // rule.
   Future<int> currentMaxPriority() async {

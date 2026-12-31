@@ -372,6 +372,11 @@ class ProfilesController {
     return appLocalizations.quickStartImported;
   }
 
+  /// The config [text] gives: itself, or one built around the server links
+  /// it holds.
+  Future<String> configFrom(String text) async =>
+      utf8.decode(await _prepareFileBytes(utf8.encode(text)));
+
   Future<Uint8List> _prepareFileBytes(Uint8List rawBytes) async {
     final String text;
     try {
