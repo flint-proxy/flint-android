@@ -56,7 +56,7 @@ object ConcordActionMapper {
             "getProxies" -> "proxy.groups" to JsonObject()
             "changeProxy" -> "proxy.select" to mapChangeProxyParams(rawData)
             "testDelay" -> "delay.test" to mapDelayTestParams(rawData)
-            "testGroups" -> "delay.runGroups" to mapDelayRunParams(rawData, "groups")
+            "testGroups" -> "delay.runGroups" to mapDelayRunParams(rawData)
             "startListener" -> "engine.start" to JsonObject()
             "stopListener", "shutdown" -> "engine.stop" to JsonObject()
             "resetTraffic" -> "traffic.reset" to JsonObject()
@@ -486,48 +486,10 @@ object ConcordActionMapper {
         }
     }
 
-    /**
-     * What an older Concord, one without `delay.runGroups`, is asked instead:
-     * a `delay.run` for each URL. It answers under the names it is given, so
-     * [groups] (its `proxy.groups`) are opened down to their servers, each
-     * tested at the URL of the group that holds it: that is where the app
-     * looks for the delay of a server and of every group that leads to it.
-     */
-    internal fun delayRunsOfGroups(nextId: () -> String, rawData: JsonElement?, groups: JsonElement?): List<RpcRequest> {
-        val src = mapDelayRunParams(rawData, "groups")
-        val known = groups?.takeIf { it.isJsonObject }?.asJsonObject?.getAsJsonArray("groups").orEmpty()
-            .mapNotNull { it.takeIf { el -> el.isJsonObject }?.asJsonObject }
-            .associateBy { it.stringOrEmpty("name") }
-        val shared = src.stringOrEmpty("url")
-        val byUrl = LinkedHashMap<String, LinkedHashSet<String>>()
-        val open = ArrayDeque(src.getAsJsonArray("groups").map { it.asString })
-        val seen = HashSet<String>()
-        while (open.isNotEmpty()) {
-            val name = open.removeFirst()
-            val group = known[name] ?: continue
-            if (!seen.add(name)) continue
-            val names = byUrl.getOrPut(group.stringOrEmpty("testUrl").ifEmpty { shared }) { LinkedHashSet() }
-            group.get("all")?.takeIf { it.isJsonArray }?.asJsonArray.orEmpty().forEach { member ->
-                val inside = known[member.asString]
-                if (inside != null) open.add(member.asString)
-                // Load balancing leads to no one server, so it has a delay of its own.
-                if (inside == null || inside.stringOrEmpty("now").isEmpty()) names.add(member.asString)
-            }
-        }
-        return byUrl.filterValues { it.isNotEmpty() }.map { (url, names) ->
-            val params = JsonObject().apply {
-                add("proxies", JsonArray().apply { names.forEach(::add) })
-                if (url.isNotEmpty()) addProperty("url", url)
-                src.get("timeout")?.let { add("timeout", it) }
-            }
-            buildRpc(nextId(), "testGroups", "delay.run", params)
-        }
-    }
-
-    private fun mapDelayRunParams(rawData: JsonElement?, names: String): JsonObject {
+    private fun mapDelayRunParams(rawData: JsonElement?): JsonObject {
         val src = asObject(rawData)
         return JsonObject().apply {
-            add(names, src.getAsJsonArray("group-names") ?: src.getAsJsonArray("proxies") ?: JsonArray())
+            add("groups", src.getAsJsonArray("group-names") ?: src.getAsJsonArray("proxies") ?: JsonArray())
             val url = src.stringOrDefault("test-url", src.stringOrEmpty("url"))
             if (url.isNotEmpty()) addProperty("url", url)
             val timeout = src.get("timeout")?.takeIf { it.isJsonPrimitive }?.asLong

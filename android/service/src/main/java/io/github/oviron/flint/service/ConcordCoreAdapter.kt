@@ -493,11 +493,9 @@ class ConcordCoreAdapter(
         val onOlderCore = {
             val groups = ConcordActionMapper.buildRpc(client.nextId("delay-groups"), "getProxies", "proxy.groups", JsonObject())
             client.sendRpc(groups) { raw ->
-                val runs = ConcordActionMapper.delayRunsOfGroups(
-                    { client.nextId("delay-run") },
-                    rawData,
-                    parseObject(raw)?.get("result"),
-                )
+                val asked = parseObject(req.jsonRpc)?.getAsJsonObject("params") ?: JsonObject()
+                val runs = ConcordDelayFallback.runs(asked, parseObject(raw)?.getAsJsonObject("result"))
+                    .map { ConcordActionMapper.buildRpc(client.nextId("delay-run"), "testGroups", "delay.run", it) }
                 client.runAsync { client.runDelayStreams(runs, delayRunTimeoutSeconds, answer) }
             }
         }

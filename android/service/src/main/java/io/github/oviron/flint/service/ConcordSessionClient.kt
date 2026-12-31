@@ -185,9 +185,8 @@ internal class ConcordSessionClient(
             state = state,
             request = request,
             onRawResponse = { raw ->
-                // A request the core does not know stands aside for those an older core does.
                 if (onOlderCore != null && ConcordActionMapper.isMethodNotFound(raw)) {
-                    if (complete(streamState)) runAsync(onOlderCore)
+                    standAside(streamState, onOlderCore)
                     return@sendOnSession
                 }
                 val result = parseObject(raw)?.getAsJsonObject("result")
@@ -218,6 +217,11 @@ internal class ConcordSessionClient(
             closeOnFailure = true,
             timeoutSeconds = timeoutSeconds,
         )
+    }
+
+    // A request the core does not know gives way to those an older core does.
+    private fun standAside(stream: DelayStreamState, onOlderCore: () -> Unit) {
+        if (complete(stream)) runAsync(onOlderCore)
     }
 
     /** Runs [requests] side by side; [onComplete] gets all they told. */

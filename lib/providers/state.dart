@@ -147,6 +147,7 @@ SelectedProxyState realSelectedProxyState(Ref ref, String proxyName) {
     proxyName,
     groups: groups,
     selectedMap: selectedMap,
+    defaultTestUrl: ref.watch(realTestUrlProvider(null)),
   );
 }
 

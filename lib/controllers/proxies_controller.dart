@@ -236,6 +236,7 @@ class ProxiesController {
       proxyName,
       groups: _ref.read(groupsProvider),
       selectedMap: _ref.read(selectedMapProvider),
+      defaultTestUrl: _realTestUrl(null),
     );
     if (state.proxyName.isEmpty) return;
     final url = getDelayTestUrl(
@@ -264,6 +265,7 @@ class ProxiesController {
           proxy.name,
           groups: allGroups,
           selectedMap: selectedMap,
+          defaultTestUrl: _realTestUrl(null),
         );
         if (state.proxyName.isEmpty) continue;
         final url = state.testUrl.takeFirstValid([_realTestUrl(group.testUrl)]);

@@ -8,6 +8,7 @@ Stable releases of Flint (`io.github.oviron.flint`). Canary builds (`canary-<N>`
 
 - **Control over adb:** `on` without a single profile now says that there is none, instead of that Flint did not turn on.
 - **Speed tests on an older Concord:** with Concord `v0.1.1-flint.2` or older, testing the groups showed "timeout" for every server, live ones included. Now each server is measured there too, in groups inside groups as well.
+- **A group without a test URL inside one that has its own:** its servers showed "timeout" on the card of the outer group, on either core.
 - **No answer is not a timeout:** when the core itself does not answer a speed test, the server shows "not tested" instead of "timeout".
 
 ## v1.2.0 - 2026-12-31
