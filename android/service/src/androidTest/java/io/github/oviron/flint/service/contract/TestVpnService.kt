@@ -44,10 +44,13 @@ class TestVpnService : VpnService() {
     private fun routed(): Boolean {
         val deadline = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(ROUTES_MS)
         while (System.nanoTime() < deadline) {
-            val local = DatagramSocket().use {
-                it.connect(InetSocketAddress(DNS, 53))
-                it.localAddress.hostAddress
-            }
+            // Between the routes of two TUNs there is no way there at all.
+            val local = runCatching {
+                DatagramSocket().use {
+                    it.connect(InetSocketAddress(DNS, 53))
+                    it.localAddress.hostAddress
+                }
+            }.getOrNull()
             if (local == ADDRESS) return true
             Thread.sleep(50)
         }
