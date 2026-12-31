@@ -642,7 +642,7 @@ class MessageLookup extends MessageLookupByLibrary {
     "daysAgo": m3,
     "delete": MessageLookupByLibrary.simpleMessage("删除"),
     "desc": MessageLookupByLibrary.simpleMessage(
-      "基于 mihomo 的 Android 代理客户端。开源、无广告、无遥测。",
+      "基于 mihomo 或 Concord 的 Android 代理客户端。开源、无广告，未经同意不发送任何数据。",
     ),
     "detectionTimeout": MessageLookupByLibrary.simpleMessage("超时"),
     "developerMode": MessageLookupByLibrary.simpleMessage("开发者模式"),
@@ -1954,7 +1954,7 @@ class MessageLookup extends MessageLookupByLibrary {
       "用 Rust 编写的新核心",
     ),
     "setEngineConcordGaps": MessageLookupByLibrary.simpleMessage(
-      "会跳过使用了不受支持设置的服务器",
+      "使用了不受支持设置的服务器无法工作",
     ),
     "setEngineConcordMemory": MessageLookupByLibrary.simpleMessage("占用内存较少"),
     "setEngineConcordProfiles": MessageLookupByLibrary.simpleMessage("使用相同的配置"),

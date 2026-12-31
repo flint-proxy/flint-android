@@ -675,7 +675,7 @@ class MessageLookup extends MessageLookupByLibrary {
     "daysAgo": m3,
     "delete": MessageLookupByLibrary.simpleMessage("削除"),
     "desc": MessageLookupByLibrary.simpleMessage(
-      "mihomo ベースの Android プロキシクライアント。オープンソース、広告・テレメトリなし。",
+      "mihomo または Concord で動作する Android プロキシクライアント。オープンソース、広告なし、同意なしの送信なし。",
     ),
     "detectionTimeout": MessageLookupByLibrary.simpleMessage("タイムアウト"),
     "developerMode": MessageLookupByLibrary.simpleMessage("デベロッパーモード"),
@@ -2177,7 +2177,7 @@ class MessageLookup extends MessageLookupByLibrary {
       "Rust で書かれた新しいコア",
     ),
     "setEngineConcordGaps": MessageLookupByLibrary.simpleMessage(
-      "対応していない設定のサーバーは除外されます",
+      "対応していない設定のサーバーは動作しません",
     ),
     "setEngineConcordMemory": MessageLookupByLibrary.simpleMessage(
       "メモリ使用量は少なめ",

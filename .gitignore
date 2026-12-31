@@ -54,6 +54,4 @@ CLAUDE.md
 /android/**/.cxx
 /android/**/build
 
-# Flint: native libraries setup.dart unpacks
-/android/app/src/main/jniLibs/
 devtools_options.yaml

@@ -4,7 +4,8 @@ import 'package:flutter_test/flutter_test.dart';
 AppRelease _release(String version) => AppRelease(
   version: version,
   tagName: 'v$version',
-  htmlUrl: 'https://github.com/flint-proxy/flint-android/releases/tag/v$version',
+  htmlUrl:
+      'https://github.com/flint-proxy/flint-android/releases/tag/v$version',
   notes: '',
   assetName: 'Flint-$version-android-arm64-v8a.apk',
   downloadUrl:

@@ -69,7 +69,9 @@ void main() {
   group('isTrustedReleaseUrl', () {
     test('allows https GitHub hosts and rejects everything else', () {
       expect(
-        isTrustedReleaseUrl('https://github.com/flint-proxy/flint-android/releases'),
+        isTrustedReleaseUrl(
+          'https://github.com/flint-proxy/flint-android/releases',
+        ),
         isTrue,
       );
       expect(
@@ -306,7 +308,8 @@ void main() {
         'tag_name': t,
         'draft': draft,
         'prerelease': prerelease,
-        'html_url': 'https://github.com/flint-proxy/flint-android/releases/tag/$t',
+        'html_url':
+            'https://github.com/flint-proxy/flint-android/releases/tag/$t',
         'body': 'Built from main.',
         'assets': [
           for (final abi in abis)

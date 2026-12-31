@@ -6,8 +6,8 @@ Security updates are applied to the latest stable release:
 
 | Version | Supported |
 | :--- | :--- |
-| `0.2.x` | Yes |
-| `< 0.2.0` | No |
+| Latest stable release (`vX.Y.Z`) | Yes |
+| Older stable releases | No |
 | Canary builds (`X.Y.Z-canary.N`) | Only the newest; fixes ship as the next canary |
 
 A canary build is published as the GitHub prerelease tagged `canary-<N>`, where `N` is the workflow run number; the app inside reports the version `X.Y.Z-canary.N` (the same `N`, with `X.Y.Z` taken from `pubspec.yaml`). Reports against a canary build are welcome; note its version from *About*.

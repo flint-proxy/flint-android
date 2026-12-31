@@ -76,7 +76,8 @@ void main() {
       final release = AppRelease(
         version: '0.2.0',
         tagName: 'v0.2.0',
-        htmlUrl: 'https://github.com/flint-proxy/flint-android/releases/tag/v0.2.0',
+        htmlUrl:
+            'https://github.com/flint-proxy/flint-android/releases/tag/v0.2.0',
         notes: '',
         assetName: 'Flint-0.2.0-android-arm64-v8a.apk',
         downloadUrl:
@@ -122,7 +123,8 @@ void main() {
       const release = AppRelease(
         version: '0.2.0',
         tagName: 'v0.2.0',
-        htmlUrl: 'https://github.com/flint-proxy/flint-android/releases/tag/v0.2.0',
+        htmlUrl:
+            'https://github.com/flint-proxy/flint-android/releases/tag/v0.2.0',
         notes: '',
         assetName: 'Flint-0.2.0-android-arm64-v8a.apk',
         downloadUrl:
@@ -158,7 +160,8 @@ void main() {
     final release = AppRelease(
       version: '0.2.0',
       tagName: 'v0.2.0',
-      htmlUrl: 'https://github.com/flint-proxy/flint-android/releases/tag/v0.2.0',
+      htmlUrl:
+          'https://github.com/flint-proxy/flint-android/releases/tag/v0.2.0',
       notes: '',
       assetName: 'Flint-0.2.0-android-arm64-v8a.apk',
       downloadUrl:
@@ -183,7 +186,8 @@ void main() {
       'tag_name': 'v0.2.1',
       'draft': false,
       'prerelease': false,
-      'html_url': 'https://github.com/flint-proxy/flint-android/releases/tag/v0.2.1',
+      'html_url':
+          'https://github.com/flint-proxy/flint-android/releases/tag/v0.2.1',
       'body': 'Network fix.',
       'assets': [
         {
@@ -198,7 +202,8 @@ void main() {
     final sampleRelease = AppRelease(
       version: '0.2.1',
       tagName: 'v0.2.1',
-      htmlUrl: 'https://github.com/flint-proxy/flint-android/releases/tag/v0.2.1',
+      htmlUrl:
+          'https://github.com/flint-proxy/flint-android/releases/tag/v0.2.1',
       notes: 'Network fix.',
       assetName: 'Flint-0.2.1-android-arm64-v8a.apk',
       downloadUrl:

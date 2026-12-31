@@ -36,7 +36,7 @@ Flint runs its proxy core directly inside Android via **100% native JNI** — no
 | What it is | The Go core of the Clash family, proven over years | A young core written in Rust that reads the same profiles |
 | Where it is | Built into the app | Downloaded when you pick it (about 60 MB), signatures checked on the phone |
 | Memory | More | Less |
-| Protocols | Everything Flint can import | Most of it; a server with settings it does not support is skipped and named, the others work |
+| Protocols | Everything Flint can import | Most of it; a server with settings it does not support stays in its groups but does not work, and Flint names it; the others work |
 | Source | [flint-proxy/libmihomo-android](https://github.com/flint-proxy/libmihomo-android) on [flint-proxy/mihomo](https://github.com/flint-proxy/mihomo) | [flint-proxy/libconcord-android](https://github.com/flint-proxy/libconcord-android) on [flint-proxy/concord](https://github.com/flint-proxy/concord), a fork of [concord-net/concord](https://github.com/concord-net/concord) |
 
 Switch in Settings → Advanced → Core; profiles stay as they are. If Concord does not start, Flint runs mihomo and says so. Both cores are versioned `<upstream version>-flint.<build>`.
@@ -130,7 +130,7 @@ dart setup.dart android          # all 3 ABIs; add --arch arm64 for a single ABI
 
 The script downloads the pinned `libmihomo-android-<version>.aar` and `libconcord-android-<version>.aar` into `android/core/libs/`, verifies the SHA-256 checksum, OpenPGP signature (`android/app/src/main/assets/oviron-signing.pub.asc`) and hybrid Ed25519 + ML-DSA-65 signature (`android/app/src/main/assets/oviron-signing-hybrid.pub`) of each, and builds split APKs into `dist/`. Without the release signing key these are **Flint Dev** (`io.github.oviron.flint.dev`) builds. Canary and dev builds carry both cores; the stable app leaves Concord to the download (`ORG_GRADLE_PROJECT_flintConcord=download` does the same in a dev build).
 
-**Pre-commit hook** (runs `dart format` and `flutter analyze --fatal-infos` on staged Dart files):
+**Pre-commit hook** (when Dart files are staged: `dart format` on them, `flutter analyze --fatal-infos` on the project):
 
 ```bash
 ln -s ../../scripts/pre-commit.sh .git/hooks/pre-commit
@@ -160,4 +160,4 @@ Flint for Android is a modified derivative work originally based on [chen08209/F
 - [MetaCubeX/mihomo](https://github.com/MetaCubeX/mihomo) — proxy core (GPL-3.0).
 - [concord-net/concord](https://github.com/concord-net/concord) — proxy core (GPL-3.0).
 - [flint-proxy/libmihomo-android](https://github.com/flint-proxy/libmihomo-android) — native JNI bridge `.aar` (GPL-3.0).
-- [kr328/ClashMetaForAndroid](https://github.com/kr328/ClashMetaForAndroid) — reference patterns for the Android JNI bridge.
+- [MetaCubeX/ClashMetaForAndroid](https://github.com/MetaCubeX/ClashMetaForAndroid) — reference patterns for the Android JNI bridge.
