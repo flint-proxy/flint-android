@@ -104,10 +104,6 @@ internal class ConcordSessionClient(
     var lastTotalTrafficJson: String = EMPTY_TRAFFIC
         private set
 
-    @Volatile
-    var lastConnectionsJson: String = EMPTY_CONNECTIONS
-        private set
-
     private val wantTraffic = AtomicBoolean(false)
     private val wantConnections = AtomicBoolean(false)
     private val wantLogs = AtomicBoolean(false)
@@ -136,13 +132,23 @@ internal class ConcordSessionClient(
     fun sendRpc(request: ConcordActionMapper.RpcRequest, onRawResponse: (String) -> Unit) {
         val state = acquireSession()
         if (state == null) {
-            onRawResponse(rpcErrorJson(request.id, lastSessionError ?: "failed to open concord session"))
+            onRawResponse(rpcErrorJson(request.rpcId, lastSessionError ?: "failed to open concord session"))
             return
         }
-        sendOnSession(state, request, onRawResponse, closeOnFailure = true)
+        sendOnSession(
+            state,
+            request,
+            onRawResponse,
+            closeOnFailure = true,
+            timeoutSeconds = ConcordActionMapper.timeoutSeconds(request.actionMethod)
+                ?: (syncTimeoutSeconds + PENDING_GRACE_SECONDS),
+        )
     }
 
-    fun sendRpcSync(request: ConcordActionMapper.RpcRequest, timeoutSeconds: Long = syncTimeoutSeconds): String? {
+    fun sendRpcSync(
+        request: ConcordActionMapper.RpcRequest,
+        timeoutSeconds: Long = ConcordActionMapper.timeoutSeconds(request.actionMethod) ?: syncTimeoutSeconds,
+    ): String? {
         val latch = CountDownLatch(1)
         val answer = AtomicReference<String?>(null)
         sendRpc(request) { raw ->
@@ -151,7 +157,7 @@ internal class ConcordSessionClient(
         }
         val completed = latch.await(timeoutSeconds, TimeUnit.SECONDS)
         if (!completed) {
-            activeSession?.pendingRaw?.remove(request.id)?.timeout?.cancel(false)
+            activeSession?.pendingRaw?.remove(request.rpcId)?.timeout?.cancel(false)
             return null
         }
         return answer.get()
@@ -160,6 +166,7 @@ internal class ConcordSessionClient(
     fun runDelayStream(
         request: ConcordActionMapper.RpcRequest,
         timeoutSeconds: Long,
+        olderCore: ConcordActionMapper.RpcRequest? = null,
         onComplete: (JsonArray) -> Unit,
     ) {
         val state = acquireSession()
@@ -167,7 +174,7 @@ internal class ConcordSessionClient(
             onComplete(JsonArray())
             return
         }
-        val streamState = DelayStreamState(reqId = request.id, onComplete = onComplete)
+        val streamState = DelayStreamState(reqId = request.rpcId, onComplete = onComplete)
         val subRef = AtomicReference<Long?>(null)
         streamState.timeout = scheduler.schedule(
             { finishDelayStream(state, subRef.get(), streamState, timedOut = true) },
@@ -178,13 +185,17 @@ internal class ConcordSessionClient(
             state = state,
             request = request,
             onRawResponse = { raw ->
+                if (olderCore != null && ConcordActionMapper.isMethodNotFound(raw)) {
+                    runInstead(olderCore, streamState, timeoutSeconds)
+                    return@sendOnSession
+                }
                 val result = parseObject(raw)?.getAsJsonObject("result")
                 val sub = result?.get("sub")?.takeIf { it.isJsonPrimitive }?.asLong
                 if (sub == null || state.closed.get() || streamState.completed.get()) {
                     finishDelayStream(state, sub, streamState, timedOut = false)
                     return@sendOnSession
                 }
-                var sawDone = false
+                val sawDone: Boolean
                 val registered = synchronized(streamState) {
                     if (state.closed.get() || streamState.completed.get()) {
                         false
@@ -198,15 +209,7 @@ internal class ConcordSessionClient(
                     finishDelayStream(state, sub, streamState, timedOut = false)
                     return@sendOnSession
                 }
-                result.get("snapshot")?.takeIf { it.isJsonArray }?.asJsonArray?.forEach { el ->
-                    if (isDoneMarker(el)) {
-                        sawDone = true
-                    } else {
-                        el.takeIf { it.isJsonObject }?.asJsonObject?.let { item ->
-                            streamState.items.add(normalizeDelayItem(item))
-                        }
-                    }
-                }
+                sawDone = takeDelays(streamState, result.get("snapshot")?.takeIf { it.isJsonArray }?.asJsonArray)
                 if (sawDone) {
                     finishDelayStream(state, sub, streamState, timedOut = false)
                 }
@@ -216,17 +219,25 @@ internal class ConcordSessionClient(
         )
     }
 
+    // A request the core does not know stands aside for the one an older core does.
+    private fun runInstead(older: ConcordActionMapper.RpcRequest, stream: DelayStreamState, timeoutSeconds: Long) {
+        if (complete(stream)) runAsync { runDelayStream(older, timeoutSeconds, onComplete = stream.onComplete) }
+    }
+
+    // Whether this call is the one that ends the stream.
+    private fun complete(streamState: DelayStreamState): Boolean {
+        val won = synchronized(streamState) { streamState.completed.compareAndSet(false, true) }
+        if (won) streamState.timeout?.cancel(false)
+        return won
+    }
+
     private fun finishDelayStream(
         state: SessionState,
         sub: Long?,
         streamState: DelayStreamState,
         timedOut: Boolean,
     ) {
-        val won = synchronized(streamState) {
-            streamState.completed.compareAndSet(false, true)
-        }
-        if (!won) return
-        streamState.timeout?.cancel(false)
+        if (!complete(streamState)) return
         if (sub != null) {
             state.delayStreams.remove(sub, streamState)
         }
@@ -234,7 +245,19 @@ internal class ConcordSessionClient(
             state.pendingRaw.remove(streamState.reqId)?.timeout?.cancel(false)
             sendCancel(state, streamState.reqId)
         }
-        runCatching { streamState.onComplete(JsonArray().apply { streamState.items.forEach(::add) }) }
+        // A node tested again, as one a nested group picked, counts by its last result.
+        val last = streamState.items.associateBy { it.get("url") to it.get("name") }
+        runCatching { streamState.onComplete(JsonArray().apply { last.values.forEach(::add) }) }
+    }
+
+    // Each delay goes to the screen as it comes. Whether the run is done.
+    private fun takeDelays(stream: DelayStreamState, data: JsonArray?): Boolean {
+        val items = data?.filter { it.isJsonObject && !isDoneMarker(it) }?.map { normalizeDelayItem(it.asJsonObject) }
+        if (!items.isNullOrEmpty()) {
+            stream.items.addAll(items)
+            onCoreEvent("groupDelay", JsonArray().apply { items.forEach(::add) })
+        }
+        return data?.any(::isDoneMarker) ?: false
     }
 
     fun onCoreInitialized() {
@@ -262,7 +285,6 @@ internal class ConcordSessionClient(
         val reqId = synchronized(state) {
             state.connectionsSubId = null
             state.activeConnections.clear()
-            lastConnectionsJson = EMPTY_CONNECTIONS
             state.connectionsReqId.also { state.connectionsReqId = null }
         }
         sendCancel(state, reqId)
@@ -295,6 +317,12 @@ internal class ConcordSessionClient(
 
     private fun needsLogStream(): Boolean = wantLogs.get() || wantBackgroundLogs()
 
+    /** The counters read as nothing at once; the next sample is a second away. */
+    fun zeroTraffic() {
+        lastTrafficJson = EMPTY_TRAFFIC
+        lastTotalTrafficJson = EMPTY_TRAFFIC
+    }
+
     fun shutdownSession() {
         wantTraffic.set(false)
         wantConnections.set(false)
@@ -305,9 +333,7 @@ internal class ConcordSessionClient(
             activeSession.also { activeSession = null }
         }
         clearDnsQueries()
-        lastTrafficJson = EMPTY_TRAFFIC
-        lastTotalTrafficJson = EMPTY_TRAFFIC
-        lastConnectionsJson = EMPTY_CONNECTIONS
+        zeroTraffic()
         if (state != null) {
             closeSession(state)
         }
@@ -397,7 +423,7 @@ internal class ConcordSessionClient(
             timeoutSeconds = minOf(syncTimeoutSeconds, HANDSHAKE_TIMEOUT_SECONDS),
         )
         if (!latch.await(minOf(syncTimeoutSeconds, HANDSHAKE_TIMEOUT_SECONDS), TimeUnit.SECONDS)) {
-            state.pendingRaw.remove(request.id)?.timeout?.cancel(false)
+            state.pendingRaw.remove(request.rpcId)?.timeout?.cancel(false)
             return "timed out"
         }
         val raw = rawRef.get() ?: return "empty response"
@@ -412,22 +438,16 @@ internal class ConcordSessionClient(
         timeoutSeconds: Long = syncTimeoutSeconds + PENDING_GRACE_SECONDS,
     ) {
         if (state.closed.get()) {
-            onRawResponse(rpcErrorJson(request.id, "concord session closed"))
+            onRawResponse(rpcErrorJson(request.rpcId, "concord session closed"))
             return
         }
-        val key = request.id
-        if (key.isEmpty()) {
-            if (transport.send(state.id, request.jsonRpc.toByteArray(StandardCharsets.UTF_8)) == 0) {
-                if (closeOnFailure) closeSession(state)
-                onRawResponse(rpcErrorJson(key, "concord_send failed"))
-            } else {
-                onRawResponse("""{"jsonrpc":"2.0","id":"","result":{}}""")
-            }
-            return
-        }
+        val key = request.rpcId
         val timeoutTask = scheduler.schedule(
             {
-                state.pendingRaw.remove(key)?.callback?.invoke(rpcErrorJson(key, "concord request timed out"))
+                val late = state.pendingRaw.remove(key)
+                // A stream the core opens later would have nobody to read it.
+                if (late != null && request.rpcMethod.endsWith(".watch")) sendCancel(state, key)
+                late?.callback?.invoke(rpcErrorJson(key, "concord request timed out"))
             },
             timeoutSeconds,
             TimeUnit.SECONDS,
@@ -489,13 +509,13 @@ internal class ConcordSessionClient(
                 rpcMethod = "traffic.watch",
                 params = ConcordActionMapper.buildTrafficWatchParams(),
             )
-            state.trafficReqId = req.id
+            state.trafficReqId = req.rpcId
             sendOnSession(
                 state = state,
                 request = req,
                 onRawResponse = { raw ->
                     synchronized(state) {
-                        if (state.closed.get() || state.trafficReqId != req.id) return@synchronized
+                        if (state.closed.get() || state.trafficReqId != req.rpcId) return@synchronized
                         val result = parseObject(raw)?.getAsJsonObject("result") ?: run {
                             Logger.w(
                                 "ConcordAdapter",
@@ -505,7 +525,7 @@ internal class ConcordSessionClient(
                             return@synchronized
                         }
                         if (!wantTraffic.get()) {
-                            sendCancel(state, req.id)
+                            sendCancel(state, req.rpcId)
                             state.trafficReqId = null
                             return@synchronized
                         }
@@ -527,13 +547,13 @@ internal class ConcordSessionClient(
                 rpcMethod = "connection.watch",
                 params = JsonObject().apply { addProperty("counters", true) },
             )
-            state.connectionsReqId = req.id
+            state.connectionsReqId = req.rpcId
             sendOnSession(
                 state = state,
                 request = req,
                 onRawResponse = { raw ->
                     synchronized(state) {
-                        if (state.closed.get() || state.connectionsReqId != req.id) return@synchronized
+                        if (state.closed.get() || state.connectionsReqId != req.rpcId) return@synchronized
                         val result = parseObject(raw)?.getAsJsonObject("result") ?: run {
                             Logger.w(
                                 "ConcordAdapter",
@@ -543,7 +563,7 @@ internal class ConcordSessionClient(
                             return@synchronized
                         }
                         if (!wantConnections.get()) {
-                            sendCancel(state, req.id)
+                            sendCancel(state, req.rpcId)
                             state.connectionsReqId = null
                             return@synchronized
                         }
@@ -554,6 +574,30 @@ internal class ConcordSessionClient(
                 closeOnFailure = true,
             )
         }
+    }
+
+    /** What runs now, asked of the core whether or not the screen watches; [EMPTY_CONNECTIONS] when it does not answer. */
+    fun readConnections(onRead: (String) -> Unit) {
+        val state = acquireSession() ?: return onRead(EMPTY_CONNECTIONS)
+        val request = ConcordActionMapper.buildRpc(
+            id = nextId("conn-read"),
+            actionMethod = "connectionRead",
+            rpcMethod = "connection.watch",
+            params = JsonObject().apply { addProperty("counters", false) },
+        )
+        sendOnSession(
+            state = state,
+            request = request,
+            onRawResponse = { raw ->
+                sendCancel(state, request.rpcId)
+                val snapshot = parseObject(raw)?.getAsJsonObject("result")?.getAsJsonObject("snapshot")
+                val list = JsonArray()
+                snapshot?.getAsJsonArray("connections")?.filter { it.isJsonObject }
+                    ?.forEach { list.add(toTrackerInfo(it.asJsonObject)) }
+                onRead(JsonObject().apply { add("connections", list) }.toString())
+            },
+            closeOnFailure = false,
+        )
     }
 
     private fun applyConnectionsSnapshot(state: SessionState, snap: JsonObject) {
@@ -576,16 +620,15 @@ internal class ConcordSessionClient(
                 rpcMethod = "log.watch",
                 params = JsonObject().apply {
                     addProperty("level", "debug")
-                    addProperty("ignoreLogLevel", true)
                 },
             )
-            state.logReqId = req.id
+            state.logReqId = req.rpcId
             sendOnSession(
                 state = state,
                 request = req,
                 onRawResponse = { raw ->
                     synchronized(state) {
-                        if (state.closed.get() || state.logReqId != req.id) return@synchronized
+                        if (state.closed.get() || state.logReqId != req.rpcId) return@synchronized
                         val result = parseObject(raw)?.getAsJsonObject("result") ?: run {
                             Logger.w(
                                 "ConcordAdapter",
@@ -595,7 +638,7 @@ internal class ConcordSessionClient(
                             return@synchronized
                         }
                         if (!needsLogStream()) {
-                            sendCancel(state, req.id)
+                            sendCancel(state, req.rpcId)
                             state.logReqId = null
                             return@synchronized
                         }
@@ -619,13 +662,13 @@ internal class ConcordSessionClient(
                 rpcMethod = "dns.watch",
                 params = JsonObject(),
             )
-            state.dnsReqId = req.id
+            state.dnsReqId = req.rpcId
             sendOnSession(
                 state = state,
                 request = req,
                 onRawResponse = { raw ->
                     synchronized(state) {
-                        if (state.closed.get() || state.dnsReqId != req.id) return@synchronized
+                        if (state.closed.get() || state.dnsReqId != req.rpcId) return@synchronized
                         val result = parseObject(raw)?.getAsJsonObject("result") ?: run {
                             Logger.w(
                                 "ConcordAdapter",
@@ -635,7 +678,7 @@ internal class ConcordSessionClient(
                             return@synchronized
                         }
                         if (!wantDns.get()) {
-                            sendCancel(state, req.id)
+                            sendCancel(state, req.rpcId)
                             state.dnsReqId = null
                             return@synchronized
                         }
@@ -729,15 +772,7 @@ internal class ConcordSessionClient(
         val stream = state.delayStreams[sub] ?: return
         var sawDone = false
         try {
-            data?.forEach { el ->
-                if (isDoneMarker(el)) {
-                    sawDone = true
-                } else {
-                    el.takeIf { it.isJsonObject }?.asJsonObject?.let { item ->
-                        stream.items.add(normalizeDelayItem(item))
-                    }
-                }
-            }
+            sawDone = takeDelays(stream, data)
         } finally {
             if (sawDone) finishDelayStream(state, sub, stream, timedOut = false) else replenishCredit(state, sub)
         }
@@ -774,6 +809,8 @@ internal class ConcordSessionClient(
     }
 
     private fun handleResync(state: SessionState, sub: Long) {
+        // A run of tests does not start over: what came is its answer.
+        state.delayStreams[sub]?.let { return finishDelayStream(state, sub, it, timedOut = false) }
         synchronized(state) {
             when (sub) {
                 state.trafficSubId -> {
@@ -828,9 +865,7 @@ internal class ConcordSessionClient(
     private fun publishConnectionsSnapshot(state: SessionState) {
         if (state !== activeSession || !wantConnections.get()) return
         val list = JsonArray().apply { state.activeConnections.values.forEach(::add) }
-        val wrapper = JsonObject().apply { add("connections", list) }
-        lastConnectionsJson = wrapper.toString()
-        onCoreEvent("connections", wrapper)
+        onCoreEvent("connections", JsonObject().apply { add("connections", list) })
     }
 
     private fun updateTrafficCache(sample: JsonObject) {

@@ -14,7 +14,10 @@ void main() {
         ),
         '',
       );
-      expect(geoUpdateAnswer(Result.success(const [])), '');
+    });
+
+    test('none in use is not an update', () {
+      expect(geoUpdateAnswer(Result.success(const [])), geoNoneInUse);
     });
 
     test('a failed one is named', () {

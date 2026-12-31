@@ -288,6 +288,30 @@ class ConcordActionMapperTest {
     }
 
     @Test
+    fun `maps updateGeoDatabases to geo_updateUsed and answers a list`() {
+        val req = ConcordActionMapper.toJsonRpc("""{"id":"g","method":"updateGeoDatabases","data":null}""")!!
+        assertEquals("geo.updateUsed", req.rpcMethod)
+        fun answer(body: String) = JsonParser.parseString(
+            ConcordActionMapper.fromJsonRpcResponse(req, """{"jsonrpc":"2.0","id":"g",$body}"""),
+        ).asJsonObject
+
+        // An array, not its text: the app takes anything else for success.
+        val files = """[{"type":"GEOSITE","file":"GeoSite.dat","updated":false,"error":"no data"}]"""
+        val ok = answer(""""result":{"files":$files}""")
+        assertEquals(0, ok.get("code").asInt)
+        assertEquals(JsonParser.parseString(files), ok.get("data"))
+
+        assertEquals(-1, answer(""""result":{}""").get("code").asInt)
+        assertEquals(-1, answer(""""result":{"files":[null,{}]}""").get("code").asInt)
+
+        val old = answer(""""error":{"code":-32601,"message":"unknown method"}""")
+        assertEquals(-1, old.get("code").asInt)
+        assertEquals("core too old", old.get("data").asString)
+        val refused = answer(""""error":{"code":-32000,"message":"boom"}""")
+        assertEquals("boom", refused.get("data").asString)
+    }
+
+    @Test
     fun `maps getExternalProvider and updateExternalProvider`() {
         val getReq = ConcordActionMapper.toJsonRpc(
             """{"id":"13","method":"getExternalProvider","data":"{\"name\":\"sub-a\",\"type\":\"Proxy\"}"}""",
@@ -328,6 +352,7 @@ class ConcordActionMapperTest {
             "resetConnections",
             "closeConnection",
             "closeAllConnections",
+            "resetTraffic",
         )
         for (method in boolMethods) {
             val req = ConcordActionMapper.toJsonRpc("""{"id":"b-$method","method":"$method","data":""}""")!!
@@ -351,7 +376,6 @@ class ConcordActionMapperTest {
             "validateFilter",
             "getProxies",
             "getMemory",
-            "resetTraffic",
             "queryExternalProviders",
             "getExternalProvider",
             "updateExternalProvider",

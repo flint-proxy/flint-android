@@ -10,6 +10,13 @@ import 'package:flutter/foundation.dart';
 /// not reply at all: never a success.
 const coreNoReply = 'No reply from the core';
 
+/// The answer of a downloaded core that does not know the action yet; the
+/// screens say it in the person's words.
+const coreTooOld = 'core too old';
+
+/// The answer of a geo update that found no database in use.
+const geoNoneInUse = 'no geo database in use';
+
 /// The core did not answer a read: unlike an empty answer, it says nothing
 /// about the profile.
 class CoreNoAnswer implements Exception {
@@ -306,13 +313,14 @@ abstract class CoreHandler {
 }
 
 /// The core's answer to updateGeoDatabases as the app says it: '' when every
-/// database in use was checked, else what failed. The core answers a list of
+/// database in use was checked, [geoNoneInUse], else what failed. The core answers a list of
 /// `{type, file, updated, error}`, one per database; an error code carries
 /// its message.
 String geoUpdateAnswer(Result<dynamic> result) {
   if (result.isError) return result.message;
   final files = result.data;
   if (files is! List) return '';
+  if (files.isEmpty) return geoNoneInUse;
   return [
     for (final file in files)
       if (file is Map && '${file['error'] ?? ''}'.isNotEmpty)

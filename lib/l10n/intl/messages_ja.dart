@@ -2249,6 +2249,9 @@ class MessageLookup extends MessageLookupByLibrary {
       "「常に」はバッテリーを消費します。プロファイルで指定されている場合はそちらが優先されます。",
     ),
     "setFindStrict": MessageLookupByLibrary.simpleMessage("ルール用"),
+    "setGeoCoreTooOld": MessageLookupByLibrary.simpleMessage(
+      "このバージョンの Concord は手動でのデータベース更新に対応していません。「設定」→「詳細設定」→「コア」で更新してください",
+    ),
     "setGeoDaily": MessageLookupByLibrary.simpleMessage("毎日"),
     "setGeoEvery3Days": MessageLookupByLibrary.simpleMessage("3 日ごと"),
     "setGeoImport": m193,
@@ -2262,6 +2265,9 @@ class MessageLookup extends MessageLookupByLibrary {
     ),
     "setGeoMissing": MessageLookupByLibrary.simpleMessage(
       "端末にありません。ルールが必要とするときにダウンロードされます",
+    ),
+    "setGeoNoneInUse": MessageLookupByLibrary.simpleMessage(
+      "現在使用中のデータベースはありません",
     ),
     "setGeoSource": m198,
     "setGeoSourceMixed": MessageLookupByLibrary.simpleMessage(

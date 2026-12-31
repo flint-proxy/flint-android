@@ -224,7 +224,9 @@ class CoreController {
   }
 
   Future<bool> stopListener() async {
-    return await _interface.stopListener();
+    final stopped = await _interface.stopListener();
+    if (stopped) await releaseCorePorts();
+    return stopped;
   }
 
   Future<Delay> getDelay(String url, String proxyName) async {

@@ -9,3 +9,4 @@ ef448dc0564dcf26c60ca3e8f67901eb11dbde40:services/helper/target/release/deps/hel
 8da522aee57f8479b31653715991e6c7fe8d0b8d:services/helper/target/release/build/helper-00bdc89c197e729c/output:generic-api-key:1
 f55570b41747724e56f7e1830c3b4e75ea127a94:services/helper/target/release/build/helper-00bdc89c197e729c/output:generic-api-key:1
 f55570b41747724e56f7e1830c3b4e75ea127a94:services/helper/target/release/deps/helper.d:generic-api-key:10
+c520a2a0f12c16b63f3a0e05d71422ec122fd6e0:android/service/src/androidTest/java/io/github/oviron/flint/service/contract/ProxiesContractTest.kt:generic-api-key:41

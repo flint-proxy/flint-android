@@ -7,6 +7,7 @@ import 'package:flint/common/common.dart';
 import 'package:flint/controllers/profile_applier.dart';
 import 'package:flint/controllers/run_controller.dart';
 import 'package:flint/core/core.dart';
+import 'package:flint/core/interface.dart';
 import 'package:flint/enum/enum.dart';
 import 'package:flint/library/swap.dart';
 import 'package:flint/providers/plugins.dart';
@@ -30,10 +31,10 @@ class GeoController {
   ProfileApplier get _applier => _ref.read(profileApplierProvider);
 
   /// Brings the databases of the running config up to date through the
-  /// core; '' when done, else why not.
+  /// core; '' when done, else why not ([geoNoneInUse] when none is in use).
   Future<String> updateGeoDatabases() async {
     final message = await _core.updateGeoDatabases();
-    if (message.isNotEmpty) {
+    if (message.isNotEmpty && message != geoNoneInUse) {
       commonPrint.log('geo update: $message', logLevel: LogLevel.warning);
     }
     return message;

@@ -19,9 +19,23 @@ class _Claim implements CorePortStore {
   Future<void> record(Set<int> ports) async => this.ports = ports;
 }
 
-/// Our core as the reports found it: a config opens its port whether the
-/// service runs or not and keeps it after a stop; an update while its
-/// listeners are down only takes the port for their next start.
+/// The claim as Android keeps it: without the ports nobody listens on.
+class _HeldClaim extends _Claim {
+  @override
+  Future<void> record(Set<int> ports) async => this.ports = {
+    for (final port in ports)
+      if (!await const SocketPortProbe().usable(
+        port,
+        lan: false,
+        bindAddress: '*',
+      ))
+        port,
+  };
+}
+
+/// A core of an older library, as the reports found it: a config opens its
+/// port whether the service runs or not and keeps it after a stop; an update
+/// while its listeners are down only takes the port for their next start.
 class _Core {
   ServerSocket? socket;
   int configPort = 0;
@@ -149,6 +163,36 @@ void main() {
     // The start's own apply after it.
     expect(await setup(port), isTrue);
     expect(claim.ports, {port});
+  });
+
+  test('a core that lets go of its port at a stop: the next start tries it '
+      'again', () async {
+    corePort = claim = _HeldClaim();
+    final port = await freePort();
+    expect(await setup(port), isTrue);
+    expect(await start(), isTrue);
+    expect(claim.ports, {port});
+    core.stop();
+    await core.close();
+    core.socket = null;
+    await releaseCorePorts();
+    expect(claim.ports, isEmpty);
+    // Another program has it now: not ours, though it answers.
+    await another(port);
+    expect(await start(), isFalse);
+    await others.removeLast().close();
+    expect(await start(), isTrue);
+    expect(claim.ports, {port});
+  });
+
+  test('a core that keeps its port through a stop: still ours', () async {
+    corePort = claim = _HeldClaim();
+    final port = await freePort();
+    expect(await setup(port), isTrue);
+    core.stop();
+    await releaseCorePorts();
+    expect(claim.ports, {port});
+    expect(await start(), isTrue);
   });
 
   test('off, a new port, then a start from the app and its apply', () async {

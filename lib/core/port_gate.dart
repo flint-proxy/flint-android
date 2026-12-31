@@ -6,18 +6,17 @@ import 'dart:io';
 
 import 'package:flint/plugins/app.dart';
 
-/// The claim on the ports our core holds. The core opens its port with every
-/// config it takes and keeps it while its process (:remote) lives, the
-/// service on or off; a port change while its listeners are down is only
-/// taken for their next start, the old port held meanwhile, and the new one
-/// becomes ours when that start opens it. Kept on the Android side, keyed to
-/// that process, where the tile reads and writes it too; only
-/// [throughPortGate] writes it here, and the process's death clears it.
+/// The claim on the ports our core holds: from a start to a stop, or, with an
+/// older library, as long as its process (:remote) lives. A config or a port
+/// change while its listeners are down is only taken for their next start,
+/// and the port becomes ours when that start opens it. Kept on the Android
+/// side, keyed to that process, where the tile reads and writes it too; only
+/// this file writes it here, and the process's death clears it.
 abstract interface class CorePortStore {
   /// The ports our running core holds; none when none is known.
   Future<Set<int>> owned();
 
-  /// The core holds [ports] now.
+  /// The core holds [ports] now; Android leaves out those it did not open.
   Future<void> record(Set<int> ports);
 }
 
@@ -120,6 +119,10 @@ Future<({T? result, bool taken, bool lost})> throughPortGate<T>(
   }
   return (result: result, taken: taken, lost: false);
 }
+
+/// The listeners were stopped: the claim keeps only the ports the core did
+/// not let go of.
+Future<void> releaseCorePorts() async => _record(await ownedCorePorts());
 
 Future<void> _record(Set<int> ports) async {
   try {

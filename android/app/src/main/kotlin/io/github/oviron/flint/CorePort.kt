@@ -7,6 +7,7 @@ import io.github.oviron.flint.common.CorePortClaim
 import io.github.oviron.flint.common.CorePorts
 import io.github.oviron.flint.common.GlobalState
 import io.github.oviron.flint.common.ownedPorts
+import io.github.oviron.flint.common.stillHeld
 
 // The claim on the core's ports, kept where the app and the tile both read it.
 object CorePort {
@@ -16,8 +17,11 @@ object CorePort {
     /** The ports our running core holds; none when none is known. */
     fun owned(): Set<Int> = store.owned()
 
-    /** The core now holds [ports]. */
+    /** The core now holds [ports], those of them it opened. */
     fun record(ports: Set<Int>) = store.record(ports)
+
+    /** The core was stopped: it lets go of its ports. */
+    fun released() = store.record(store.owned())
 
     // In shared preferences, keyed to the pid of :remote: a core that died
     // leaves no claim.
@@ -49,7 +53,7 @@ object CorePort {
             val pid = remotePid()
             prefs.edit {
                 clear()
-                val kept = ports.filter { it > 0 }
+                val kept = stillHeld(ports)
                 if (pid != null && kept.isNotEmpty()) {
                     putInt(PID, pid)
                     putStringSet(PORTS, kept.map { it.toString() }.toSet())

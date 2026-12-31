@@ -2620,6 +2620,9 @@ class MessageLookup extends MessageLookupByLibrary {
       "“Always” costs battery. A mode set in the profile wins.",
     ),
     "setFindStrict": MessageLookupByLibrary.simpleMessage("For rules"),
+    "setGeoCoreTooOld": MessageLookupByLibrary.simpleMessage(
+      "This version of Concord cannot update databases on request. Update it in Settings → Advanced → Core",
+    ),
     "setGeoDaily": MessageLookupByLibrary.simpleMessage("Daily"),
     "setGeoEvery3Days": MessageLookupByLibrary.simpleMessage("Every 3 days"),
     "setGeoImport": m193,
@@ -2635,6 +2638,9 @@ class MessageLookup extends MessageLookupByLibrary {
     ),
     "setGeoMissing": MessageLookupByLibrary.simpleMessage(
       "Not on the device; downloaded when a rule needs it",
+    ),
+    "setGeoNoneInUse": MessageLookupByLibrary.simpleMessage(
+      "No database is in use right now",
     ),
     "setGeoSource": m198,
     "setGeoSourceMixed": MessageLookupByLibrary.simpleMessage(

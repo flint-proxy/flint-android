@@ -212,6 +212,7 @@ object Service {
                 it.stopService(callback)
             }
         }.getOrElse { if (it is ProcessDiedException) 0L else null }
+            ?.also { CorePort.released() }
     }
 
     suspend fun getRunTime(): Long = queryRunTime() ?: 0L

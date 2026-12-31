@@ -80,14 +80,14 @@ internal object HeadlessStart {
             claimed == null || outcome == ConfigOutcome.NotSent -> GlobalState.log("quick setup: no start")
             // No answer: the start is over, and a quickSetup that still lands
             // leaves no listeners running. The core takes the stop after the
-            // apply it is still on; the port its config opens stays open.
+            // apply it is still on.
             outcome is ConfigOutcome.Unknown -> {
                 GlobalState.log("quick setup: no answer, no start")
                 closeCoreListeners("quick-setup-unknown-${outcome.op}")
             }
             // Refused, the core keeps what it ran and the tunnel does not start.
             outcome is ConfigOutcome.Refused -> RunToasts.refused(outcome.reason)
-            // Stopped meanwhile: the listeners stop, the port stays the core's.
+            // Stopped meanwhile: the listeners stop.
             lifecycle.isCancelled(ticket) -> closeCoreListeners("start-cancelled")
             outcome is ConfigOutcome.Accepted -> {
                 // The tunnel's options are the plan's, the port of the config
@@ -158,12 +158,10 @@ internal suspend fun establishPlanned(planned: Planned, commit: suspend (VpnOpti
     }
 
 // Stops the core's listeners, for a config it took that no start follows;
-// [send] hands the core its action. stopListener closes only the TUN listener:
-// the core keeps the port its config opened (listener.Cleanup), so the claim
-// on it stays as it is.
+// [send] hands the core its action; the claim on the port goes once it is done.
 suspend fun closeCoreListeners(
     id: String,
-    send: suspend (action: String) -> Unit = { Service.invokeAction(it, null) },
+    send: suspend (action: String) -> Unit = { action -> Service.invokeAction(action, { CorePort.released() }) },
 ) {
     send(gson.toJson(mapOf("id" to id, "method" to "stopListener", "data" to "")))
 }

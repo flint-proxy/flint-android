@@ -9,6 +9,7 @@ import io.github.oviron.flint.common.ActiveLibs
 import io.github.oviron.flint.common.Logger
 import io.github.oviron.libconcord.PlatformHost
 import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.CountDownLatch
 import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicLong
 
@@ -20,7 +21,7 @@ import java.util.concurrent.atomic.AtomicLong
 class ConcordCoreAdapter(
     private val transport: ConcordTransport,
     syncTimeoutSeconds: Long = 10L,
-    private val delayRunTimeoutSeconds: Long = 6L,
+    private val delayRunTimeoutSeconds: Long = DELAY_RUN_TIMEOUT_S,
     clientVersion: String = "1.1.0",
 ) : CoreAdapter {
     override val label: String = ActiveLibs.CONCORD
@@ -31,6 +32,15 @@ class ConcordCoreAdapter(
 
     @Volatile
     private var initialized: Boolean = false
+
+    // A stop and the start that ends a quickSetup go to the core in the order
+    // they were decided in.
+    private val runLock = Any()
+    private var stops = 0L
+
+    // Whether a config runs: a tunnel over none would carry nothing.
+    @Volatile
+    private var configured: Boolean = false
 
     @Volatile
     private var loadFailedReason: String? = null
@@ -64,6 +74,8 @@ class ConcordCoreAdapter(
         },
     )
 
+    private val ipProbe = ConcordIpProbe(client)
+
     override fun load(dir: String) {
         loadFailedReason = null
         transport.load(dir)
@@ -90,16 +102,17 @@ class ConcordCoreAdapter(
         val method = actionObj?.get("method")?.takeIf { it.isJsonPrimitive }?.asString.orEmpty()
         val rawData = actionObj?.get("data")
 
-        val localReply = handleLocalAction(id, method, rawData)
+        val localReply = ConcordActionMapper.payloadRefusal(method, rawData)
+            ?.let { ConcordActionMapper.actionError(id, method, it) }
+            ?: handleLocalAction(id, method, rawData)
         when {
             localReply != null -> callback(localReply)
+            method == "getConnections" -> client.readConnections { connections ->
+                callback(ConcordActionMapper.actionOk(id, method, JsonPrimitive(connections)))
+            }
             method == "fenceConfig" -> handleFenceConfig(id, rawData, callback)
             method == "testGroups" -> handleDelayRun(id, rawData, callback)
-            method == "probeCurrentProxyIp" -> handleProbeCurrentProxyIp(id, rawData, callback)
-            method == "forwardHostLog" -> {
-                handleForwardHostLog(rawData)
-                callback(ConcordActionMapper.actionOk(id, method, JsonPrimitive(true)))
-            }
+            method == "probeCurrentProxyIp" -> ipProbe.run(id, rawData, callback)
             method == "deleteFile" -> handleDeleteFile(id, rawData, callback)
             method == "setupConfig" || method == "updateConfig" ->
                 handleConfigMutation(id, method, data, rawData, callback)
@@ -116,15 +129,23 @@ class ConcordCoreAdapter(
             callback(loadFailureReason())
             return
         }
+        val stopsBefore = synchronized(runLock) { stops }
         configExecutor.execute {
             val setupElement = parseElement(setupParamsString)
+            val initElement = parseElement(initParamsString)?.takeIf { it.isJsonObject }
+            val unreadable = ConcordActionMapper.payloadRefusal("setupConfig", setupElement)
+                ?: ConcordActionMapper.initRefusal(initElement)
+            if (unreadable != null) {
+                callback(unreadable)
+                return@execute
+            }
             val gen = extractGeneration(setupElement)
             val staleBeforeInit = gen?.let(::checkGenerationRefusal)
             if (staleBeforeInit != null) {
                 callback(staleBeforeInit)
                 return@execute
             }
-            val initParams = ConcordActionMapper.mapInitParams(parseElement(initParamsString))
+            val initParams = ConcordActionMapper.mapInitParams(initElement)
             val initReq = ConcordActionMapper.buildRpc(
                 client.nextId("quick-init"),
                 "initClash",
@@ -151,17 +172,10 @@ class ConcordCoreAdapter(
                 "config.apply",
                 ConcordActionMapper.mapSetupParams(setupElement, defaultConfigPath()),
             )
-            val applyResp = client.sendRpcSync(applyReq)
-            if (applyResp == null) {
-                callback("config.apply timed out")
-                return@execute
-            }
-            val applyError = ConcordActionMapper.extractRpcError(applyResp)
-            if (applyError == null) {
-                ConcordWarnings.log(applyResp)
-                if (gen != null) advanceAppliedGeneration(gen)
-            }
-            callback(applyError.orEmpty())
+            val applied = applyNumbered(applyReq, gen) ?: return@execute
+            val refusal = ConcordActionMapper.extractRpcError(applied)
+            if (refusal == null) startAfterQuickSetup(stopsBefore)
+            callback(refusal.orEmpty())
         }
     }
 
@@ -174,16 +188,20 @@ class ConcordCoreAdapter(
         dns: String,
         mtu: Int,
     ): String? {
-        if (!isLoaded()) return loadFailureReason()
+        val refusal = if (!isLoaded()) loadFailureReason() else NO_CONFIG.takeUnless { configured }
+        if (refusal != null) {
+            if (fd >= 0) runCatching { android.os.ParcelFileDescriptor.adoptFd(fd).close() }
+            return refusal
+        }
         val hostRc = installPlatformHost(bridge)
         if (hostRc != 0) {
             Logger.e("ConcordAdapter", "concord_set_platform_host returned $hostRc")
             if (fd >= 0) runCatching { android.os.ParcelFileDescriptor.adoptFd(fd).close() }
             return "concord_set_platform_host failed: $hostRc"
         }
+        // The descriptor is the core's from here on, which closes one it does not take.
         val handle = transport.adoptFd(fd)
         if (handle == 0L) {
-            if (fd >= 0) runCatching { android.os.ParcelFileDescriptor.adoptFd(fd).close() }
             clearPlatformHost()
             return "concord_adopt_fd failed"
         }
@@ -202,6 +220,8 @@ class ConcordCoreAdapter(
             ConcordActionMapper.extractRpcError(raw)
         }
         if (err != null) {
+            // One the core never came to run is still held there.
+            if (raw != null) sendTunStopBestEffort()
             Logger.e("ConcordAdapter", "tun.start failed: $err")
             clearPlatformHost()
         } else {
@@ -212,9 +232,9 @@ class ConcordCoreAdapter(
 
     override fun stopTun() {
         try {
-            if (isLoaded() && client.sessionId != 0L) {
-                sendTunStopBestEffort()
-            }
+            // Over a new session too: the tunnel outlives the one it was started over.
+            synchronized(runLock) { stops++ }
+            if (isLoaded() && configured) sendTunStopBestEffort()
         } finally {
             clearPlatformHost()
         }
@@ -254,9 +274,34 @@ class ConcordCoreAdapter(
 
     override fun getTraffic(): String = client.lastTrafficJson
 
+    // A start without the app checks the port as soon as the config is taken.
+    // Not once it was stopped meanwhile: the config may have taken minutes.
+    private fun startAfterQuickSetup(stopsBefore: Long) {
+        val request = ConcordActionMapper.buildRpc(
+            client.nextId("quick-start"),
+            "startListener",
+            "engine.start",
+            JsonObject(),
+        )
+        val answered = CountDownLatch(1)
+        synchronized(runLock) {
+            if (stops != stopsBefore) return
+            client.sendRpc(request) { raw ->
+                ConcordActionMapper.extractRpcError(raw)?.let {
+                    Logger.w("ConcordAdapter", "engine.start after quickSetup: $it")
+                }
+                answered.countDown()
+            }
+        }
+        // The session answers for a core that does not. A caller that gives up
+        // meanwhile sends a stop, which comes after this start.
+        answered.await()
+    }
+
     private fun handleFenceConfig(id: String, rawData: JsonElement?, callback: (String?) -> Unit) {
         configExecutor.execute {
-            val gen = extractGeneration(rawData) ?: 0L
+            val gen = extractGeneration(rawData)
+                ?: return@execute callback(ConcordActionMapper.actionError(id, "fenceConfig", "no generation"))
             val req = ConcordActionMapper.buildRpc(
                 id = client.nextId("fence"),
                 actionMethod = "fenceConfig",
@@ -278,6 +323,8 @@ class ConcordCoreAdapter(
                         ?.let { runCatching { it.asLong }.getOrNull() }
                         ?: gen
                     appliedGeneration.set(coreApplied)
+                    // The answer to the apply may have been lost, not the apply.
+                    if (coreApplied > 0L) configured = true
                     fencedGeneration.accumulateAndGet(coreFenced, ::maxOf)
                     coreApplied
                 }
@@ -318,17 +365,53 @@ class ConcordCoreAdapter(
                 callback(ConcordActionMapper.actionOk(id, method, JsonPrimitive(staleRefusal)))
                 return@execute
             }
-            val request = ConcordActionMapper.toJsonRpc(data, defaultConfigPath())
+            val request = rpcFor(data)
                 ?: return@execute callback(ConcordActionMapper.actionError(id, method, "invalid $method"))
-            val raw = client.sendRpcSync(request)
-                ?: return@execute callback(ConcordActionMapper.actionError(id, method, "${request.rpcMethod} timed out"))
-            if (ConcordActionMapper.extractRpcError(raw) == null) {
-                if (method == "setupConfig") ConcordWarnings.log(raw)
-                if (gen != null) advanceAppliedGeneration(gen)
-            }
+            val raw = applyNumbered(request, gen) ?: return@execute
             callback(ConcordActionMapper.fromJsonRpcResponse(request, raw))
         }
     }
+
+    // The answer to [request], a config or a change of it. The core may have taken
+    // one whose answer was lost, and a refusal would have the app put the old
+    // config back beside it: what runs is asked. Null when that is not known
+    // either: no answer then, and the app settles it itself.
+    private fun applyNumbered(request: ConcordActionMapper.RpcRequest, gen: Long?): String? {
+        val answer = client.sendRpcSync(request) ?: return null
+        val raw = if (gen != null && ConcordActionMapper.isTransportError(answer)) {
+            val runs = runningGeneration(above = gen) ?: return null
+            if (runs == gen) ConcordEventMapper.rpcOkJson(request.rpcId) else answer
+        } else {
+            answer
+        }
+        if (ConcordActionMapper.extractRpcError(raw) == null) {
+            if (request.actionMethod == "setupConfig") {
+                ConcordWarnings.log(raw)
+                configured = true
+            }
+            if (gen != null) advanceAppliedGeneration(gen)
+        }
+        return raw
+    }
+
+    // The generation the core runs, once it is done with an apply it is still on;
+    // none up to [above] comes into force later.
+    private fun runningGeneration(above: Long): Long? {
+        val request = ConcordActionMapper.buildRpc(
+            client.nextId("fence-lost"),
+            "setupConfig",
+            "config.fence",
+            JsonObject().apply { addProperty("generation", above + 1) },
+        )
+        val result = client.sendRpcSync(request)?.let(::parseObject)?.get("result")?.takeIf { it.isJsonObject }
+        return result?.asJsonObject?.get("applied")?.takeIf { it.isJsonPrimitive }?.asLong
+    }
+
+    // Null for an action Concord has nothing for, and for one whose data cannot be read.
+    private fun rpcFor(action: String): ConcordActionMapper.RpcRequest? =
+        runCatching { ConcordActionMapper.toJsonRpc(action, defaultConfigPath()) }
+            .onFailure { Logger.w("ConcordAdapter", "unreadable action: ${it.javaClass.simpleName}") }
+            .getOrNull()
 
     private fun dispatchMappedAction(
         id: String,
@@ -337,14 +420,25 @@ class ConcordCoreAdapter(
         rawData: JsonElement?,
         callback: (String?) -> Unit,
     ) {
-        val request = ConcordActionMapper.toJsonRpc(data, defaultConfigPath())
+        val request = rpcFor(data)
             ?: return callback(ConcordActionMapper.actionError(id, method, "unsupported by concord: $method"))
-        client.sendRpc(request) { raw ->
+        val send = { onRaw: (String) -> Unit ->
+            if (method == "stopListener" || method == "shutdown") {
+                synchronized(runLock) {
+                    stops++
+                    client.sendRpc(request, onRaw)
+                }
+            } else {
+                client.sendRpc(request, onRaw)
+            }
+        }
+        send { raw ->
             val err = ConcordActionMapper.extractRpcError(raw)
             if (err != null) {
                 Logger.w("ConcordAdapter", "RPC $method failed: $err")
             }
             when (request.actionMethod) {
+                "resetTraffic" -> if (err == null) client.zeroTraffic()
                 "initClash" -> if (err == null) {
                     initialized = true
                     client.lastInitParams = ConcordActionMapper.mapInitParams(rawData)
@@ -352,6 +446,7 @@ class ConcordCoreAdapter(
                 }
                 "shutdown" -> {
                     initialized = false
+                    configured = false
                     clearPlatformHost()
                     logSink.close()
                     client.runAsync { client.shutdownSession() }
@@ -392,128 +487,10 @@ class ConcordCoreAdapter(
         }.toString()
         val req = ConcordActionMapper.toJsonRpc(actionJson)
             ?: return callback(ConcordActionMapper.actionOk(id, "testGroups", JsonPrimitive("[]")))
-        client.runDelayStream(req, delayRunTimeoutSeconds) { out ->
+        val older = ConcordActionMapper.delayRunFallback(client.nextId("delay-run"), rawData)
+        client.runDelayStream(req, delayRunTimeoutSeconds, older) { out ->
             callback(ConcordActionMapper.actionOk(id, "testGroups", JsonPrimitive(out.toString())))
         }
-    }
-
-    private fun handleProbeCurrentProxyIp(
-        id: String,
-        rawData: JsonElement?,
-        callback: (String?) -> Unit,
-    ) {
-        val modeHint = rawData
-            ?.takeIf { it.isJsonPrimitive }
-            ?.asString
-            ?.trim()
-            ?.lowercase()
-            .orEmpty()
-        when (modeHint) {
-            "direct" -> sendOutboundIpProbe(id, "DIRECT", callback)
-            "global" -> sendOutboundIpProbe(id, "GLOBAL", callback)
-            "" -> resolveModeThenProbeAsync(id, callback)
-            else -> resolveMatchTargetAsync(id, callback)
-        }
-    }
-
-    private fun resolveModeThenProbeAsync(id: String, callback: (String?) -> Unit) {
-        val req = ConcordActionMapper.buildRpc(
-            client.nextId("general"),
-            "probeCurrentProxyIp",
-            "config.general",
-            JsonObject(),
-        )
-        client.sendRpc(req) { raw ->
-            val mode = raw
-                .takeIf { ConcordActionMapper.extractRpcError(it) == null }
-                ?.let(::parseObject)
-                ?.getAsJsonObject("result")
-                ?.get("mode")
-                ?.takeIf { it.isJsonPrimitive }
-                ?.asString
-                ?.trim()
-                ?.lowercase()
-            when (mode) {
-                "direct" -> sendOutboundIpProbe(id, "DIRECT", callback)
-                "global" -> sendOutboundIpProbe(id, "GLOBAL", callback)
-                "rule" -> resolveMatchTargetAsync(id, callback)
-                else -> callback(ConcordActionMapper.actionOk(id, "probeCurrentProxyIp", JsonPrimitive("")))
-            }
-        }
-    }
-
-    /**
-     * Intentionally resolves only the top-level `MATCH` rule target (mirroring
-     * `probe.go` in `libmihomo-android`): this probes the exit route, bypassing
-     * narrower domain/IP rules. When `rule.list` fails or cannot be parsed,
-     * returns an empty body so Dart falls back cleanly instead of showing REJECT.
-     */
-    private fun resolveMatchTargetAsync(id: String, callback: (String?) -> Unit) {
-        val req = ConcordActionMapper.buildRpc(
-            client.nextId("rule-list"),
-            "probeCurrentProxyIp",
-            "rule.list",
-            JsonObject(),
-        )
-        client.sendRpc(req) { raw ->
-            val rules = raw
-                .takeIf { ConcordActionMapper.extractRpcError(it) == null }
-                ?.let(::parseObject)
-                ?.get("result")
-                ?.takeIf { it.isJsonObject }
-                ?.asJsonObject
-                ?.get("rules")
-                ?.takeIf { it.isJsonArray }
-                ?.asJsonArray
-            if (rules == null) {
-                callback(ConcordActionMapper.actionOk(id, "probeCurrentProxyIp", JsonPrimitive("")))
-                return@sendRpc
-            }
-            val matchTarget = rules
-                .asSequence()
-                .mapNotNull { el -> el.takeIf { it.isJsonObject }?.asJsonObject }
-                .firstOrNull { rule ->
-                    rule.get("type")?.takeIf { it.isJsonPrimitive }?.asString.equals("MATCH", ignoreCase = true)
-                }
-                ?.get("target")
-                ?.takeIf { it.isJsonPrimitive }
-                ?.asString
-                ?.takeIf { it.isNotBlank() }
-            if (matchTarget == null || matchTarget.equals("REJECT", ignoreCase = true)) {
-                callback(ConcordActionMapper.actionOk(id, "probeCurrentProxyIp", JsonPrimitive(REJECTED_PROBE_BODY)))
-            } else {
-                sendOutboundIpProbe(id, matchTarget, callback)
-            }
-        }
-    }
-
-    private fun sendOutboundIpProbe(
-        id: String,
-        target: String,
-        callback: (String?) -> Unit,
-    ) {
-        val params = JsonObject().apply {
-            addProperty("proxy", target)
-            add("urls", JsonArray().apply { add(PROBE_URL) })
-            addProperty("timeout", PROBE_TIMEOUT_MS)
-        }
-        val req = ConcordActionMapper.buildRpc(
-            client.nextId("probe-ip"),
-            "probeCurrentProxyIp",
-            "probe.outboundIp",
-            params,
-        )
-        client.sendRpc(req) { raw ->
-            callback(ConcordActionMapper.actionOk(id, "probeCurrentProxyIp", JsonPrimitive(extractProbeBody(raw))))
-        }
-    }
-
-    private fun extractProbeBody(raw: String): String {
-        if (ConcordActionMapper.extractRpcError(raw) != null) return ""
-        val result = parseObject(raw)?.getAsJsonObject("result") ?: return ""
-        val err = result.get("error")?.takeIf { it.isJsonPrimitive }?.asString
-        if (!err.isNullOrEmpty()) return ""
-        return result.get("body")?.takeIf { it.isJsonPrimitive }?.asString.orEmpty()
     }
 
     @Suppress("CyclomaticComplexMethod")
@@ -525,7 +502,6 @@ class ConcordCoreAdapter(
         }
         "getTraffic" -> ConcordActionMapper.actionOk(id, method, JsonPrimitive(client.lastTrafficJson))
         "getTotalTraffic" -> ConcordActionMapper.actionOk(id, method, JsonPrimitive(client.lastTotalTrafficJson))
-        "getConnections" -> ConcordActionMapper.actionOk(id, method, JsonPrimitive(client.lastConnectionsJson))
         "subscribeConnections" -> {
             client.subscribeConnections()
             ConcordActionMapper.actionOk(id, method, JsonPrimitive(true))
@@ -536,49 +512,20 @@ class ConcordCoreAdapter(
         }
         "startLog" -> {
             client.subscribeLogs()
-            ConcordActionMapper.actionOk(id, method, JsonPrimitive(""))
+            ConcordActionMapper.actionOk(id, method, JsonPrimitive(true))
         }
         "stopLog" -> {
             client.unsubscribeLogs()
-            ConcordActionMapper.actionOk(id, method, JsonPrimitive(""))
+            ConcordActionMapper.actionOk(id, method, JsonPrimitive(true))
         }
         "getDnsQueries" -> ConcordActionMapper.actionOk(id, method, JsonPrimitive(client.getDnsQueriesJson()))
         "clearDnsQueries" -> {
             client.clearDnsQueries()
             ConcordActionMapper.actionOk(id, method, JsonPrimitive(true))
         }
-        "setLogFilePath" -> {
-            val path = rawData?.takeIf { it.isJsonPrimitive }?.asString.orEmpty()
-            val err = logSink.setLogFilePath(path)
+        else -> logSink.answer(id, method, rawData)?.also {
             if (initialized) client.runAsync { client.refreshLogSubscription() }
-            if (err.isEmpty()) {
-                ConcordActionMapper.actionOk(id, method, JsonPrimitive(""))
-            } else {
-                ConcordActionMapper.actionError(id, method, err)
-            }
         }
-        "setLogcatLevel" -> {
-            val level = rawData?.takeIf { it.isJsonPrimitive && it.asJsonPrimitive.isNumber }?.asInt
-                ?: ConcordLogSink.LEVEL_INFO
-            logSink.setLogcatLevel(level)
-            if (initialized) client.runAsync { client.refreshLogSubscription() }
-            ConcordActionMapper.actionOk(id, method, JsonPrimitive(""))
-        }
-        "setFileLevel" -> {
-            val level = rawData?.takeIf { it.isJsonPrimitive && it.asJsonPrimitive.isNumber }?.asInt
-                ?: ConcordLogSink.LEVEL_INFO
-            logSink.setFileLevel(level)
-            if (initialized) client.runAsync { client.refreshLogSubscription() }
-            ConcordActionMapper.actionOk(id, method, JsonPrimitive(""))
-        }
-        "setFileEnabled" -> {
-            val enabled = rawData?.takeIf { it.isJsonPrimitive && it.asJsonPrimitive.isBoolean }?.asBoolean
-                ?: false
-            logSink.setFileEnabled(enabled)
-            if (initialized) client.runAsync { client.refreshLogSubscription() }
-            ConcordActionMapper.actionOk(id, method, JsonPrimitive(""))
-        }
-        else -> null
     }
 
     private fun installPlatformHost(bridge: CoreTunBridge): Int =
@@ -599,8 +546,12 @@ class ConcordCoreAdapter(
         })
 
     private fun sendTunStopBestEffort() {
-        val req = ConcordActionMapper.buildRpc(client.nextId("tun-stop"), "tunStop", "tun.stop", JsonObject())
-        client.sendRpcSync(req, timeoutSeconds = TUN_STOP_TIMEOUT_SECONDS)
+        repeat(TUN_STOP_TRIES) { i ->
+            if (i > 0) Thread.sleep(TUN_STOP_RETRY_MS)
+            val req = ConcordActionMapper.buildRpc(client.nextId("tun-stop"), "tunStop", "tun.stop", JsonObject())
+            val raw = client.sendRpcSync(req, timeoutSeconds = TUN_STOP_TIMEOUT_SECONDS) ?: return
+            if (ConcordActionMapper.extractRpcError(raw) == null) return
+        }
     }
 
     private fun clearPlatformHost() {
@@ -620,10 +571,11 @@ class ConcordCoreAdapter(
     }
 
     private fun checkGenerationRefusal(gen: Long): String? {
-        val applied = appliedGeneration.get()
-        if (gen <= applied) return "stale generation $gen ≤ $applied"
+        // The fence first: the app asks again above the number it is told.
         val fenced = fencedGeneration.get()
         if (gen < fenced) return "stale generation $gen < $fenced (fenced)"
+        val applied = appliedGeneration.get()
+        if (gen <= applied) return "stale generation $gen ≤ $applied"
         return null
     }
 
@@ -637,30 +589,15 @@ class ConcordCoreAdapter(
             callback(ConcordActionMapper.actionError(id, "deleteFile", "empty path"))
             return
         }
-        val target = java.io.File(path)
         val err = runCatching {
-            if (target.exists() && !target.delete()) "failed to delete $path" else ""
+            deleteTree(java.io.File(path))
+            ""
         }.getOrElse { it.message ?: it.javaClass.simpleName }
         if (err.isEmpty()) {
             callback(ConcordActionMapper.actionOk(id, "deleteFile", JsonPrimitive("")))
         } else {
             callback(ConcordActionMapper.actionError(id, "deleteFile", err))
         }
-    }
-
-    private fun handleForwardHostLog(rawData: JsonElement?) {
-        val obj = when {
-            rawData == null -> null
-            rawData.isJsonObject -> rawData.asJsonObject
-            rawData.isJsonPrimitive && rawData.asJsonPrimitive.isString -> parseObject(rawData.asString)
-            else -> null
-        } ?: return
-        val tag = obj.get("tag")?.takeIf { it.isJsonPrimitive }?.asString?.takeIf { it.isNotBlank() } ?: "host"
-        val payload = obj.get("payload")?.takeIf { it.isJsonPrimitive }?.asString.orEmpty()
-        // Matches Dart's LogLevel index (0=debug, 1=info, 2=warning, 3=error, 4=silent).
-        // Logger.kt already wrote this line to logcat, so write to the file sink only.
-        val level = obj.get("level")?.takeIf { it.isJsonPrimitive && it.asJsonPrimitive.isNumber }?.asInt ?: 1
-        logSink.writeHostLog(level, tag, payload)
     }
 
     private fun extractGeneration(rawData: JsonElement?): Long? {
@@ -670,7 +607,7 @@ class ConcordCoreAdapter(
             rawData.isJsonPrimitive && rawData.asJsonPrimitive.isString -> parseObject(rawData.asString)
             else -> null
         }
-        return obj?.get("generation")?.takeIf { it.isJsonPrimitive }?.asLong
+        return obj?.get("generation")?.takeIf { it.isJsonPrimitive }?.let { runCatching { it.asLong }.getOrNull() }
     }
 
     private fun parseElement(json: String) =
@@ -680,10 +617,13 @@ class ConcordCoreAdapter(
         parseElement(json)?.takeIf { it.isJsonObject }?.asJsonObject
 
     companion object {
+        private const val NO_CONFIG = "no config applied: set up a config before starting the TUN"
+
+        // Only for a run whose end is lost: groups in groups wait for each other.
+        private const val DELAY_RUN_TIMEOUT_S = 60L
+        private const val TUN_STOP_TRIES = 3
+        private const val TUN_STOP_RETRY_MS = 200L
         private const val TUN_STOP_TIMEOUT_SECONDS = 3L
-        private const val PROBE_URL = "https://ipinfo.io/json"
-        private const val PROBE_TIMEOUT_MS = 8_000L
-        private const val REJECTED_PROBE_BODY = """{"status":"REJECT"}"""
         private const val JSON_RPC_METHOD_NOT_FOUND = -32601
         // The settings wait for it.
         private const val WARNINGS_TIMEOUT_SECONDS = 2L

@@ -2,12 +2,12 @@ package io.github.oviron.flint.common
 
 /**
  * The local ports our core holds, and the process it runs in (:remote). The core
- * opens its port with every config it takes and keeps it while that process lives,
- * the service on or off; a port change while its listeners are down is taken for
- * the next start, the old port held meanwhile, so there can be two. The claim lasts
- * until the process dies or a call moves the core to another port. Written only
- * around the calls that open the port (the app's, or the tile's without it), read
- * by both.
+ * holds its port from a start to a stop; one that an older library runs on opened it
+ * with every config and kept it while its process lived, so what a call leaves is
+ * looked at ([stillHeld]), not assumed. The claim lasts until the process dies, a stop
+ * lets go of the port or a call moves the core to another one. Written only around the
+ * calls that open the port or stop the core (the app's, or the tile's without it),
+ * read by both.
  */
 data class CorePortClaim(val pid: Int, val ports: Set<Int>)
 
@@ -18,6 +18,13 @@ fun ownedPorts(claim: CorePortClaim?, remotePid: Int?): Set<Int> =
 /** What the claim says once a call that moves the core to [port] went through ([taken]: not ours). */
 fun portsAfter(port: Int, taken: Boolean): Set<Int> =
     if (port > 0 && !taken) setOf(port) else emptySet()
+
+/**
+ * What a claim on [ports] comes to right after a call that opened or closed them: one
+ * nobody listens on is not ours, and another program may take it.
+ */
+fun stillHeld(ports: Set<Int>, held: (Int) -> Boolean = LocalPort::held): Set<Int> =
+    ports.filter { it > 0 && held(it) }.toSet()
 
 private val topLevelPort = Regex("^mixed-port:\\s*(\\d+)\\s*$", RegexOption.MULTILINE)
 private val topLevelLan = Regex("^allow-lan:\\s*true\\s*$", RegexOption.MULTILINE)

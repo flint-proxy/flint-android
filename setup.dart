@@ -19,12 +19,12 @@ const _signerPubKeyPath = 'android/app/src/main/assets/oviron-signing.pub.asc';
 const _hybridPubKeyPath =
     'android/app/src/main/assets/oviron-signing-hybrid.pub';
 
-const _libmihomoVersion = '1.19.36-flint.1';
+const _libmihomoVersion = '1.19.36-flint.2';
 const _libmihomoSha256 =
-    '35ff6ec0f40d86234f3d03f9b1445c14f855919bfd7c646ea226c34cbcb1f05f';
-const _libconcordVersion = '0.1.1-flint.1';
+    'ca3d0f1718dc5a2b5a2832a06331fab7f1d66692bf23366c6c3d14f78d90705c';
+const _libconcordVersion = '0.1.1-flint.3';
 const _libconcordSha256 =
-    '5015c885b83d99b79ec1432057569d02c2e589eb30c2e74381678c43ee95bae7';
+    '34ab2ceac4870dd2c37f7557502888e7e15976d5c3073524c22c3b9f6ea9428d';
 // The app's own BouncyCastle is in android/gradle/libs.versions.toml; keep both
 // on one version.
 const _bcprovJar = 'bcprov-jdk18on-1.87.jar';

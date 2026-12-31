@@ -36,10 +36,19 @@ ln -s ../../scripts/pre-commit.sh .git/hooks/pre-commit
 
 - `scripts/lint.sh` runs detekt on the Kotlin sources (needs `detekt` installed) and `flutter analyze`; `scripts/lint.sh kotlin` or `dart` runs one of them.
 - Kotlin unit tests: `flutter build apk --config-only` once (it writes the Gradle wrapper and `local.properties`), then `cd android && ./gradlew :common:testDebugUnitTest :service:testDebugUnitTest :app:testDebugUnitTest`.
+- The contract of the cores: with an emulator running, `bash scripts/core_contract.sh` runs `android/service/src/androidTest` on both real libraries, `bash scripts/core_contract.sh concord -- TunContractTest` one class on one of them. See [Two cores, one contract](#two-cores-one-contract).
 - `python3 scripts/check_locale_parity.py` checks that every `arb/` file has the same keys.
 - `dart run dart_code_linter:metrics check-unused-code lib` (also `check-unused-files`, `check-unused-l10n`) is the dead-code check CI runs.
 - `bash scripts/check_minified.sh` checks what R8 made of a release build, after `dart setup.dart android --arch arm64`.
 - `bash scripts/check_apks.sh --package <id> --version <X.Y.Z> --build <N>` checks the three split APKs of `dart setup.dart android` (one per ABI, package, version, alignment, size and, with `--release-cert`, the release signature); the build and canary workflows run it.
+
+### Two cores, one contract
+
+The app talks to a core only through `CoreAdapter` (`android/service`), so mihomo and Concord can be swapped on the fly. What the app relies on, from the answer to a broken payload to a tunnel that outlives a refused profile, is written once, as the tests in `android/service/src/androidTest/.../contract`, and runs on both real libraries, never on a fake. mihomo is the reference.
+
+- A new action, or a change in what one answers, comes with a contract test. It must pass on both cores.
+- Where a core differs, fix its adapter or the core. A difference that stays on purpose is said in the test.
+- The repositories of the libraries run the same suite on a build before they release it, through `.github/workflows/core-contract.yaml`.
 
 ### Generated code
 
@@ -68,11 +77,12 @@ ln -s ../../scripts/pre-commit.sh .git/hooks/pre-commit
 4. `test` — `flutter test`
 5. `detekt` — static analysis of the Android Kotlin sources
 6. `kotlin-test` — Android unit tests against the pinned core
-7. `locale-parity` — matching key sets across `arb/`, and the same section structure in `README.md` and `README.ru.md`
-8. `shellcheck` — `scripts/*.sh`
-9. `secrets-scan` — `gitleaks` across the repository history
-10. `minified` (pull requests) — an arm64 release build and the R8 check
-11. `build` (push to `main` and tags) — split-ABI APKs checked by `scripts/check_apks.sh` (each ABI present, package, version, 16-KB native page-size alignment, size budget, release signature) and the R8 check; on `v*` tags also an emulator smoke test, signed APKs and the GitHub Release
+7. `core-contract` — the contract of the cores on an emulator, on both pinned libraries
+8. `locale-parity` — matching key sets across `arb/`, and the same section structure in `README.md` and `README.ru.md`
+9. `shellcheck` — `scripts/*.sh`
+10. `secrets-scan` — `gitleaks` across the repository history
+11. `minified` (pull requests) — an arm64 release build and the R8 check
+12. `build` (push to `main` and tags) — split-ABI APKs checked by `scripts/check_apks.sh` (each ABI present, package, version, 16-KB native page-size alignment, size budget, release signature) and the R8 check; on `v*` tags also an emulator smoke test, signed APKs and the GitHub Release
 
 Other workflows: `dco.yaml` fails a pull request from a fork with a commit lacking `Signed-off-by`; `codeql.yaml` runs CodeQL on the Java/Kotlin sources.
 

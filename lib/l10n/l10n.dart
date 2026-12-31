@@ -1,6 +1,7 @@
 // GENERATED CODE - DO NOT MODIFY BY HAND
 import 'package:material_ui/material_ui.dart';
 import 'package:intl/intl.dart';
+
 import 'intl/messages_all.dart';
 
 // **************************************************************************
@@ -10921,6 +10922,26 @@ class AppLocalizations {
     return Intl.message(
       'Databases updated',
       name: 'setGeoUpdated',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `No database is in use right now`
+  String get setGeoNoneInUse {
+    return Intl.message(
+      'No database is in use right now',
+      name: 'setGeoNoneInUse',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `This version of Concord cannot update databases on request. Update it in Settings → Advanced → Core`
+  String get setGeoCoreTooOld {
+    return Intl.message(
+      'This version of Concord cannot update databases on request. Update it in Settings → Advanced → Core',
+      name: 'setGeoCoreTooOld',
       desc: '',
       args: [],
     );

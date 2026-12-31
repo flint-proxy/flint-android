@@ -2010,6 +2010,9 @@ class MessageLookup extends MessageLookupByLibrary {
       "“始终”会耗电。若配置中已设定模式，则以配置为准。",
     ),
     "setFindStrict": MessageLookupByLibrary.simpleMessage("用于规则"),
+    "setGeoCoreTooOld": MessageLookupByLibrary.simpleMessage(
+      "此版本的 Concord 不支持手动更新数据库。请在“设置 → 高级 → 内核”中更新",
+    ),
     "setGeoDaily": MessageLookupByLibrary.simpleMessage("每天"),
     "setGeoEvery3Days": MessageLookupByLibrary.simpleMessage("每 3 天"),
     "setGeoImport": m193,
@@ -2020,6 +2023,7 @@ class MessageLookup extends MessageLookupByLibrary {
     "setGeoLoader": MessageLookupByLibrary.simpleMessage("轻量加载地理数据库"),
     "setGeoLoaderDesc": MessageLookupByLibrary.simpleMessage("占用内存更少，加载更慢"),
     "setGeoMissing": MessageLookupByLibrary.simpleMessage("不在设备上，规则需要时会下载"),
+    "setGeoNoneInUse": MessageLookupByLibrary.simpleMessage("当前没有正在使用的数据库"),
     "setGeoSource": m198,
     "setGeoSourceMixed": MessageLookupByLibrary.simpleMessage(
       "每个数据库来源不同。点按数据库可更改地址。",

@@ -1702,6 +1702,8 @@
   "setGeoMissing": "不在设备上，规则需要时会下载",
   "setGeoUpdateAll": "更新正在使用的",
   "setGeoUpdated": "数据库已更新",
+  "setGeoNoneInUse": "当前没有正在使用的数据库",
+  "setGeoCoreTooOld": "此版本的 Concord 不支持手动更新数据库。请在“设置 → 高级 → 内核”中更新",
   "setGeoUrl": "数据库地址",
   "setGeoSource": "来源：{source}。点按数据库可更改地址。",
   "@setGeoSource": {

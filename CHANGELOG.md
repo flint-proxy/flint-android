@@ -6,7 +6,23 @@ Stable releases of Flint (`io.github.oviron.flint`). Canary builds (`canary-<N>`
 
 ### Fixed
 
+- **Speed tests on Concord:** testing a group measured only the server it had picked, and every other one showed as unreachable. Now each server is measured, results appear as they come, and an automatic group moves to the fastest.
+- **A broken profile on Concord:** when Concord could not take a profile, the one before stopped too and no connection worked. It now goes on running, as with mihomo.
+- **"Port only" on Concord from the tile:** with the app closed, the start said that the port was taken although it was free.
+- **Stopped means stopped:** after a stop, the built-in mihomo core still served its local proxy port, and it opened the port with a profile even before the first start. Neither happens now.
+- **Large profiles on Concord:** a profile that took longer than ten seconds to load was reported as refused, and could still come into force later.
+- **Geo databases on Concord:** **Update the ones in use** now works there too and says how it went; it always failed with an error. It needs Concord `v0.1.1-flint.2` or newer: with an older one, Flint asks you to update the core.
+- **Slow provider updates on Concord:** an update of a provider that took longer than 15 seconds was reported as failed although the core went on with it.
+- **Diagnostics on Concord:** the list of connections no longer comes up empty or stale, a connection shows its DNS mode, the newest DNS queries come first, and the log keeps to the level set for the core.
+- **Providers on Concord:** a server provider and a rule provider with the same name are no longer mixed up.
+- **Nothing to update:** when no geo database is in use, the button says so instead of "Databases updated".
 - **Cleaner reports:** the domain of a routing rule in the core's connection lines is now taken out of crash reports and problem reports, like the other names in those lines.
+
+### Changed
+
+- **Update Concord:** the first two fixes need Concord `v0.1.1-flint.3`. If Concord is your core, update it in Settings → Advanced → Core.
+- **One contract for both cores:** what Flint expects of a core is now a set of tests that run on a device against the real mihomo and the real Concord, for every change here and before each release of the cores.
+- **Built-in core:** `libmihomo-android v1.19.36-flint.2`; Concord `v0.1.1-flint.3`.
 
 ## v1.1.1 - 2026-12-30
 
