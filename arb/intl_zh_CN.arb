@@ -2479,7 +2479,7 @@
   "setEngineNoChange": "原有核心继续运行。",
   "setEngineRunsInstead": "目前由 {engine} 代替运行。",
   "setEngineStay": "继续使用 {engine}",
-  "setEngineSkipped": "因不受支持已跳过：{names}",
+  "setEngineSkipped": "在此内核上无法使用：{names}",
   "setEngineVersions": "{engine} 的版本",
   "setEngineNotInstalled": "未下载",
   "setEngineNoTunnel": "使用此配置时 VPN 未能启动。",

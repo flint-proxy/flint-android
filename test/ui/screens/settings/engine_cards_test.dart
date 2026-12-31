@@ -186,7 +186,7 @@ void main() {
         ),
       ),
     );
-    expect(find.text('Skipped as not supported: nl-1, de-2'), findsOneWidget);
+    expect(find.text('Do not work on this core: nl-1, de-2'), findsOneWidget);
   });
 
   for (final scale in const [1.0, 2.0]) {

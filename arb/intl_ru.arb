@@ -2479,7 +2479,7 @@
   "setEngineNoChange": "Работает прежнее ядро.",
   "setEngineRunsInstead": "Вместо него работает {engine}.",
   "setEngineStay": "Остаться на {engine}",
-  "setEngineSkipped": "Пропущены, не поддерживаются: {names}",
+  "setEngineSkipped": "Не работают на этом ядре: {names}",
   "setEngineVersions": "Версии {engine}",
   "setEngineNotInstalled": "Не скачан",
   "setEngineNoTunnel": "С этим профилем VPN не поднялся.",

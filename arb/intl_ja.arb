@@ -2479,7 +2479,7 @@
   "setEngineNoChange": "以前のコアが動作し続けています。",
   "setEngineRunsInstead": "代わりに {engine} が動作しています。",
   "setEngineStay": "{engine} のまま使う",
-  "setEngineSkipped": "非対応のため除外: {names}",
+  "setEngineSkipped": "このコアでは使用不可: {names}",
   "setEngineVersions": "{engine} のバージョン",
   "setEngineNotInstalled": "未ダウンロード",
   "setEngineNoTunnel": "このプロファイルでは VPN が起動しませんでした。",

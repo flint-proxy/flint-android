@@ -465,7 +465,7 @@ class MessageLookup extends MessageLookupByLibrary {
 
   static String m185(engine) => "Вместо него работает ${engine}.";
 
-  static String m186(names) => "Пропущены, не поддерживаются: ${names}";
+  static String m186(names) => "Не работают на этом ядре: ${names}";
 
   static String m187(engine) => "Остаться на ${engine}";
 

@@ -465,7 +465,7 @@ class MessageLookup extends MessageLookupByLibrary {
 
   static String m185(engine) => "${engine} is running instead.";
 
-  static String m186(names) => "Skipped as not supported: ${names}";
+  static String m186(names) => "Do not work on this core: ${names}";
 
   static String m187(engine) => "Stay on ${engine}";
 

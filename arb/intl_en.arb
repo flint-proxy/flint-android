@@ -2544,7 +2544,7 @@
   "setEngineNoChange": "The core you had keeps running.",
   "setEngineRunsInstead": "{engine} is running instead.",
   "setEngineStay": "Stay on {engine}",
-  "setEngineSkipped": "Skipped as not supported: {names}",
+  "setEngineSkipped": "Do not work on this core: {names}",
   "setEngineVersions": "Versions of {engine}",
   "setEngineNotInstalled": "Not downloaded",
   "setEngineNoTunnel": "The VPN did not come up with this profile.",

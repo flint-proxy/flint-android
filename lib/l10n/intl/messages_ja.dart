@@ -420,7 +420,7 @@ class MessageLookup extends MessageLookupByLibrary {
 
   static String m185(engine) => "代わりに ${engine} が動作しています。";
 
-  static String m186(names) => "非対応のため除外: ${names}";
+  static String m186(names) => "このコアでは使用不可: ${names}";
 
   static String m187(engine) => "${engine} のまま使う";
 
