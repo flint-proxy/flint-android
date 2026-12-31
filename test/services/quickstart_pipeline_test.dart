@@ -34,6 +34,32 @@ void main() {
     expect(reparsed['rules'][0], 'MATCH,PROXY');
   });
 
+  test('YAML subscription -> config -> valid YAML, client-version kept', () {
+    // The version of Xray a REALITY server checks. No link and no JSON of Xray
+    // or sing-box has a field for it: there the core names its own.
+    String node(String name, String version) =>
+        '  - {name: $name, type: vless, server: 203.0.113.10, port: 443, '
+        'uuid: 00000000-0000-4000-8000-000000000001, tls: true, '
+        'network: xhttp, servername: cover.example, client-fingerprint: chrome, '
+        'reality-opts: {public-key: PUBKEY, short-id: ab12, client-version: $version}, '
+        'xhttp-opts: {path: /x, download-settings: {server: down.example, '
+        'reality-opts: {public-key: DOWN, client-version: $version}}}}\n';
+    final body = 'proxies:\n${node('bare', '26.12.31')}${node('old', '"1.8.2"')}';
+
+    for (final text in [body, base64.encode(utf8.encode(body))]) {
+      final n = normalize(text);
+      expect(n.skipped, 0);
+      final full = applyQuickStartRouting(yaml.encode(synthesize(n)));
+      final proxies = loadYaml(full)['proxies'] as List;
+      for (final (i, version) in ['26.12.31', '1.8.2'].indexed) {
+        final proxy = proxies[i] as Map;
+        final download = proxy['xhttp-opts']['download-settings'] as Map;
+        expect(proxy['reality-opts']['client-version'], version);
+        expect(download['reality-opts']['client-version'], version);
+      }
+    }
+  });
+
   test('base64 subscription -> multi-node config -> valid YAML', () {
     final body = base64.encode(
       utf8.encode(

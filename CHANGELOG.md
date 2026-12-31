@@ -8,6 +8,10 @@ Stable releases of Flint (`io.github.oviron.flint`). Canary builds (`canary-<N>`
 
 - **Concord updates without a new Flint:** the core's card offers the newest Concord that this version of Flint can run, from the releases of [libconcord-android](https://github.com/flint-proxy/libconcord-android), as the list of versions already did for mihomo. Before, it offered only the Concord that Flint was built with. When GitHub does not answer, that one can still be installed.
 
+### Fixed
+
+- **REALITY servers that check the client's version:** a server that asks for a recent Xray (`minClientVer`) answered Flint with its cover site, and the connection failed with a certificate error. Both cores now name Xray 26.12.31, for servers added in any way: a link, a subscription, JSON of Xray or sing-box, a backup. A `client-version` in a profile is used as before. Concord chosen earlier has to be updated once, in **Settings › Advanced › Core**: it needs `v0.1.1-flint.6`.
+
 ## v1.2.1 - 2026-12-31
 
 ### Fixed

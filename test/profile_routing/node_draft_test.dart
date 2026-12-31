@@ -23,6 +23,7 @@ final _nodes = <String, Map<String, dynamic>>{
       'public-key': 'A-made_up-Reality-key-of-43-characters-0000',
       'short-id': 'abcd1234',
       'support-x25519mlkem768': true,
+      'client-version': '26.12.31',
     },
     'xhttp-opts': {
       'path': '/qde',
