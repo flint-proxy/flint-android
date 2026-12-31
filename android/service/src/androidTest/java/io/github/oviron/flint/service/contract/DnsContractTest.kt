@@ -82,7 +82,8 @@ class DnsContractTest {
         ask("b-name.test")
         rig.until("the query") { queries("b-name.test").isNotEmpty() }
         assertTrue(rig.call("clearDnsQueries").flag)
-        assertEquals("[]", rig.call("getDnsQueries").text)
+        // The phone's own programs may ask for theirs in between.
+        assertEquals(emptyList<JsonObject>(), queries("b-name.test"))
     }
 
     @Test
