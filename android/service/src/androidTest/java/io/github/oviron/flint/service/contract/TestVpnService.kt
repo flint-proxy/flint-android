@@ -17,27 +17,49 @@ class TestVpnService : VpnService() {
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int = START_NOT_STICKY
 
-    /** A tunnel that takes [route] and its own resolver alone: the tests' other traffic stays out. */
-    fun tun(route: String, prefix: Int): ParcelFileDescriptor = Builder()
-        .setSession("contract")
-        .setMtu(1400)
-        .addAddress("172.19.0.1", 30)
-        .addRoute(route, prefix)
-        .addRoute(DNS, 32)
-        .addDnsServer(DNS)
-        .setBlocking(false)
-        .establish()?.also { awaitRoutes() } ?: error("no TUN")
-
-    // The system sends this process into the TUN a moment after it is up.
-    private fun awaitRoutes() = CoreRig.until("the routes of the TUN") {
-        DatagramSocket().use {
-            it.connect(InetSocketAddress(DNS, 53))
-            it.localAddress.hostAddress == "172.19.0.1"
+    /**
+     * A tunnel that takes [route] and its own resolver alone: the tests' other traffic
+     * stays out. Android still removing the one before may take this one down with it,
+     * as both are its tun0; then another is made.
+     */
+    fun tun(route: String, prefix: Int): ParcelFileDescriptor {
+        repeat(TRIES) {
+            val tun = Builder()
+                .setSession("contract")
+                .setMtu(1400)
+                .addAddress(ADDRESS, 30)
+                .addRoute(route, prefix)
+                .addRoute(DNS, 32)
+                .addDnsServer(DNS)
+                .setBlocking(false)
+                .establish() ?: error("no TUN")
+            if (routed()) return tun
+            tun.close()
+            Thread.sleep(SETTLE_MS)
         }
+        error("Android did not send this process into the TUN")
+    }
+
+    // The system does so a moment after the TUN is up.
+    private fun routed(): Boolean {
+        val deadline = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(ROUTES_MS)
+        while (System.nanoTime() < deadline) {
+            val local = DatagramSocket().use {
+                it.connect(InetSocketAddress(DNS, 53))
+                it.localAddress.hostAddress
+            }
+            if (local == ADDRESS) return true
+            Thread.sleep(50)
+        }
+        return false
     }
 
     companion object {
         const val DNS = "172.19.0.2"
+        private const val ADDRESS = "172.19.0.1"
+        private const val TRIES = 4
+        private const val ROUTES_MS = 3_000L
+        private const val SETTLE_MS = 500L
         private val ready = CompletableFuture<TestVpnService>()
 
         fun get(context: android.content.Context): TestVpnService {
