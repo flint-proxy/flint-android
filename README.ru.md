@@ -34,7 +34,7 @@ Flint запускает прокси-ядро внутри Android **напря
 | | **mihomo** *(по умолчанию)* | **Concord** |
 | :--- | :--- | :--- |
 | Что это | Ядро семейства Clash на Go, проверено годами | Молодое ядро на Rust, читает те же профили |
-| Где оно | Встроено в приложение | Скачивается, когда вы его выбрали (около 60 МБ); подписи проверяет телефон |
+| Где оно | Встроено в приложение | Скачивается, когда вы его выбрали (около 60 МБ), — самое новое, с которым работает эта версия Flint; подписи проверяет телефон |
 | Память | Больше | Меньше |
 | Протоколы | Всё, что Flint умеет импортировать | Большая часть; сервер с настройками, которых ядро не поддерживает, остаётся в группах, но не работает, и Flint его называет; остальные работают |
 | Исходники | [flint-proxy/libmihomo-android](https://github.com/flint-proxy/libmihomo-android/blob/main/README.ru.md) на [flint-proxy/mihomo](https://github.com/flint-proxy/mihomo/blob/compat/README.ru.md) | [flint-proxy/libconcord-android](https://github.com/flint-proxy/libconcord-android/blob/main/README.ru.md) на [flint-proxy/concord](https://github.com/flint-proxy/concord), форке [concord-net/concord](https://github.com/concord-net/concord) |

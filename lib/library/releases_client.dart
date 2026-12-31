@@ -13,7 +13,9 @@ Dio _directDio() => Dio()
   );
 
 class ReleasesClient {
-  final Dio _dio = _directDio();
+  final Dio _dio;
+
+  ReleasesClient({Dio? dio}) : _dio = dio ?? _directDio();
 
   // Unauthenticated GitHub API: 60 req/hr. Callers should cache and refresh on demand.
   Future<List<LibraryRelease>> fetch(String label) async {

@@ -65,7 +65,7 @@ void main() {
       );
     });
 
-    test('updates to the version of the app, never back', () {
+    test('updates to a newer version, never back', () {
       expect(
         engineOffer(
           selected: true,

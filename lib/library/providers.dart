@@ -36,17 +36,30 @@ String activeCoreLabel({
   String? selectedEngine,
 }) => running?.label ?? selectedEngine ?? kLibMihomo;
 
-/// The Concord this app offers to download; null in a build made without one.
+/// The Concord to offer: the newest release this app can run. Until the list
+/// of releases is there, or when it cannot be had, the one this app was built
+/// with; null in a build made without one. An app that carries Concord updates
+/// it with itself, as it does mihomo, and asks for no list.
 final concordReleaseProvider = FutureProvider<LibraryRelease?>((ref) async {
-  final pinned = await LibraryPlugin.instance.pinnedConcord();
   final abi = (await ref.watch(libraryExpectedAbiProvider.future))[kLibConcord];
+  final deviceAbi = await ref.watch(libraryDeviceAbiProvider.future);
+  final bundled = await ref.watch(libraryBundledVersionsProvider.future);
+  if ((bundled[kLibConcord] ?? '').isEmpty) {
+    final listed = newestRelease(
+      ref.watch(libraryReleasesProvider(kLibConcord)).value ?? const [],
+      expectedAbi: abi,
+      deviceAbi: deviceAbi,
+    );
+    if (listed != null) return listed;
+  }
+  final pinned = await LibraryPlugin.instance.pinnedConcord();
   if (pinned.version.isEmpty || abi == null) return null;
   return LibraryRelease.concord(
     version: pinned.version,
     sha256: pinned.sha256,
     sizeBytes: pinned.sizeBytes,
     bridgeAbi: abi,
-    deviceAbi: await ref.watch(libraryDeviceAbiProvider.future),
+    deviceAbi: deviceAbi,
   );
 });
 
