@@ -39,7 +39,7 @@ Flint запускает прокси-ядро внутри Android **напря
 | Где оно | Встроено в приложение | Скачивается, когда вы его выбрали (около 60 МБ); подписи проверяет телефон |
 | Память | Больше | Меньше |
 | Протоколы | Всё, что Flint умеет импортировать | Большая часть; сервер с настройками, которых ядро не поддерживает, пропускается и называется, остальные работают |
-| Исходники | [oviron/libmihomo-android](https://github.com/oviron/libmihomo-android/blob/main/README.ru.md) на [oviron/mihomo](https://github.com/oviron/mihomo/blob/compat/README.ru.md) | [oviron/concord](https://github.com/oviron/concord), форк [concord-net/concord](https://github.com/concord-net/concord) |
+| Исходники | [oviron/libmihomo-android](https://github.com/oviron/libmihomo-android/blob/main/README.ru.md) на [oviron/mihomo](https://github.com/oviron/mihomo/blob/compat/README.ru.md) | [oviron/libconcord-android](https://github.com/oviron/libconcord-android/blob/main/README.ru.md) на [oviron/concord](https://github.com/oviron/concord), форке [concord-net/concord](https://github.com/concord-net/concord) |
 
 Переключение — Настройки → Расширенные → Ядро, профили остаются как есть. Если Concord не запустится, Flint включит mihomo и скажет об этом. Версии обоих ядер — `<версия оригинала>-flint.<номер сборки>`.
 
@@ -144,13 +144,14 @@ CI (`build.yaml`) проверяет форматирование, статич�
 
 ## Экосистема Flint
 
-Flint устроен как набор небольших независимых репозиториев. Приложения и Android JNI-библиотека — самостоятельные проекты, а форки `mihomo`, `concord` и `utls` — **временные наборы патчей**, которые существуют только пока апстрим отстаёт по конкретным актуальным фичам (свежие TLS-отпечатки браузеров и совместимость с Xray-core 26.12.22); по мере принятия изменений в апстриме патчи убираются.
+Flint устроен как набор небольших независимых репозиториев. Приложения и Android JNI-библиотеки — самостоятельные проекты, а форки `mihomo`, `concord` и `utls` — **временные наборы патчей**, которые существуют только пока апстрим отстаёт по конкретным актуальным фичам (свежие TLS-отпечатки браузеров и совместимость с Xray-core 26.12.22); по мере принятия изменений в апстриме патчи убираются.
 
 ```mermaid
 flowchart LR
   FD["<b>oviron/flint</b><br/>macOS · Windows · Linux"] --> MH
   FA["<b>oviron/flint-android</b><br/>Android-клиент"] --> LM["<b>oviron/libmihomo-android</b><br/>Android JNI .aar"]
-  FA --> CO["<b>oviron/concord</b><br/>ядро на Rust, Android .aar"]
+  FA --> LC["<b>oviron/libconcord-android</b><br/>Android JNI .aar"]
+  LC --> CO["<b>oviron/concord</b><br/>ядро на Rust"]
   LM --> MH["<b>oviron/mihomo</b><br/>временные патчи"]
   MH --> UT["<b>oviron/utls</b><br/>временные патчи"]
   MH -. "ребейз на теги" .-> UP["MetaCubeX/mihomo"]
@@ -163,7 +164,8 @@ flowchart LR
 | **[oviron/flint-android](https://github.com/oviron/flint-android/blob/main/README.ru.md)** | Android-клиент (Flutter + Kotlin Material 3) | Самостоятельный продукт |
 | **[oviron/libmihomo-android](https://github.com/oviron/libmihomo-android/blob/main/README.ru.md)** | Отдельная Android JNI-библиотека `.aar` поверх mihomo | Самостоятельная библиотека |
 | **[oviron/mihomo](https://github.com/oviron/mihomo/blob/compat/README.ru.md)** | Патчи поверх `MetaCubeX/mihomo` | Временный форк до апстрима |
-| **[oviron/concord](https://github.com/oviron/concord)** | `concord-net/concord` со свежими отпечатками и сборкой `.aar` для Android | Следует за апстримом |
+| **[oviron/libconcord-android](https://github.com/oviron/libconcord-android/blob/main/README.ru.md)** | Отдельная Android JNI-библиотека `.aar` поверх Concord | Самостоятельная библиотека |
+| **[oviron/concord](https://github.com/oviron/concord)** | `concord-net/concord` со свежими отпечатками и тем, что нужно Flint от ядра | Следует за апстримом |
 | **[oviron/utls](https://github.com/oviron/utls/blob/oviron/README.ru.md)** | Firefox 158, Chrome 155, фикс P-256 key share и zstd CVE | Временный форк до апстрима |
 
 ## Участие и безопасность
