@@ -1,19 +1,17 @@
 <div align="center">
 
-<img src="assets/images/icon.png" alt="Flint для Android" width="128" height="128">
-
-# Flint для Android
+<a href="https://github.com/flint-proxy"><img src="https://raw.githubusercontent.com/flint-proxy/.github/main/brand/banner-flint-android.jpg" alt="Flint для Android: прокси-клиент с выбором из двух ядер" width="100%"></a>
 
 **Открытый Android-клиент с выбором из двух ядер, mihomo и Concord, — без рекламы, без отправки данных без вашего согласия.** Отчёты о сбоях и статистика включаются только по согласию и уходят на наш собственный сервер; подробно — в [PRIVACY.md](PRIVACY.md).
 
 [English](README.md) · **Русский**
 
 <p>
-  <a href="https://github.com/oviron/flint-android/releases/latest"><img src="https://img.shields.io/github/v/release/oviron/flint-android?style=flat-square&color=FF6B00&logo=github" alt="Последний релиз"></a>
-  <a href="https://github.com/oviron/flint-android/actions/workflows/build.yaml"><img src="https://img.shields.io/github/actions/workflow/status/oviron/flint-android/build.yaml?branch=main&style=flat-square&logo=githubactions&logoColor=white&label=CI" alt="Статус CI"></a>
-  <a href="https://github.com/oviron/flint-android/releases/latest"><img src="https://img.shields.io/badge/Android-10%2B%20(API%2029%E2%80%9337)-3DDC84?style=flat-square&logo=android&logoColor=white" alt="Android 10+"></a>
-  <a href="https://github.com/oviron/libmihomo-android"><img src="https://img.shields.io/badge/core-mihomo%20%C2%B7%20Concord-162B3D?style=flat-square" alt="mihomo и Concord"></a>
-  <a href="LICENSE"><img src="https://img.shields.io/github/license/oviron/flint-android?style=flat-square&color=2B6CB0" alt="Лицензия GPL-3.0"></a>
+  <a href="https://github.com/flint-proxy/flint-android/releases/latest"><img src="https://img.shields.io/github/v/release/flint-proxy/flint-android?style=flat-square&color=FF6B00&logo=github" alt="Последний релиз"></a>
+  <a href="https://github.com/flint-proxy/flint-android/actions/workflows/build.yaml"><img src="https://img.shields.io/github/actions/workflow/status/flint-proxy/flint-android/build.yaml?branch=main&style=flat-square&logo=githubactions&logoColor=white&label=CI" alt="Статус CI"></a>
+  <a href="https://github.com/flint-proxy/flint-android/releases/latest"><img src="https://img.shields.io/badge/Android-10%2B%20(API%2029%E2%80%9337)-3DDC84?style=flat-square&logo=android&logoColor=white" alt="Android 10+"></a>
+  <a href="https://github.com/flint-proxy/libmihomo-android"><img src="https://img.shields.io/badge/core-mihomo%20%C2%B7%20Concord-162B3D?style=flat-square" alt="mihomo и Concord"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/github/license/flint-proxy/flint-android?style=flat-square&color=2B6CB0" alt="Лицензия GPL-3.0"></a>
 </p>
 
 <p>
@@ -22,7 +20,7 @@
   <a href="#установка">Установка</a> ·
   <a href="#сборка-из-исходников">Сборка</a> ·
   <a href="#лицензия-и-благодарности">Лицензия</a> ·
-  <a href="https://github.com/oviron/flint/blob/main/README.ru.md">Десктоп-версия</a>
+  <a href="https://github.com/flint-proxy/flint/blob/main/README.ru.md">Десктоп-версия</a>
 </p>
 
 </div>
@@ -39,11 +37,11 @@ Flint запускает прокси-ядро внутри Android **напря
 | Где оно | Встроено в приложение | Скачивается, когда вы его выбрали (около 60 МБ); подписи проверяет телефон |
 | Память | Больше | Меньше |
 | Протоколы | Всё, что Flint умеет импортировать | Большая часть; сервер с настройками, которых ядро не поддерживает, пропускается и называется, остальные работают |
-| Исходники | [oviron/libmihomo-android](https://github.com/oviron/libmihomo-android/blob/main/README.ru.md) на [oviron/mihomo](https://github.com/oviron/mihomo/blob/compat/README.ru.md) | [oviron/libconcord-android](https://github.com/oviron/libconcord-android/blob/main/README.ru.md) на [oviron/concord](https://github.com/oviron/concord), форке [concord-net/concord](https://github.com/concord-net/concord) |
+| Исходники | [flint-proxy/libmihomo-android](https://github.com/flint-proxy/libmihomo-android/blob/main/README.ru.md) на [flint-proxy/mihomo](https://github.com/flint-proxy/mihomo/blob/compat/README.ru.md) | [flint-proxy/libconcord-android](https://github.com/flint-proxy/libconcord-android/blob/main/README.ru.md) на [flint-proxy/concord](https://github.com/flint-proxy/concord), форке [concord-net/concord](https://github.com/concord-net/concord) |
 
 Переключение — Настройки → Расширенные → Ядро, профили остаются как есть. Если Concord не запустится, Flint включит mihomo и скажет об этом. Версии обоих ядер — `<версия оригинала>-flint.<номер сборки>`.
 
-Нужен клиент для macOS, Windows или Linux? См. десктопную версию: **[oviron/flint](https://github.com/oviron/flint/blob/main/README.ru.md)**.
+Нужен клиент для macOS, Windows или Linux? См. десктопную версию: **[flint-proxy/flint](https://github.com/flint-proxy/flint/blob/main/README.ru.md)**.
 
 ## Скриншоты
 
@@ -91,7 +89,7 @@ Flint запускает прокси-ядро внутри Android **напря
 
 Нужен Android 10 (API 29) или новее; на Android 7–9 остаётся последний релиз, который их поддерживал (см. [CHANGELOG](CHANGELOG.md)).
 
-Скачайте APK под архитектуру вашего устройства из [последнего релиза на GitHub](https://github.com/oviron/flint-android/releases/latest) (дальнейшие версии обновляются прямо из приложения):
+Скачайте APK под архитектуру вашего устройства из [последнего релиза на GitHub](https://github.com/flint-proxy/flint-android/releases/latest) (дальнейшие версии обновляются прямо из приложения):
 
 | Файл | Устройства |
 | :--- | :--- |
@@ -109,8 +107,8 @@ adb install -r Flint-<version>-android-arm64-v8a.apk
 
 | Канал | Приложение | Идентификатор пакета | Откуда | Обновления |
 | :--- | :--- | :--- | :--- | :--- |
-| **Stable** | Flint | `io.github.oviron.flint` | [последний релиз](https://github.com/oviron/flint-android/releases/latest) (`vX.Y.Z`) | в приложении, только до новых stable-релизов |
-| **Canary** | Flint Canary | `io.github.oviron.flint.canary` | pre-release `canary-<N>` на странице [релизов](https://github.com/oviron/flint-android/releases) | в приложении, только до новых canary-сборок |
+| **Stable** | Flint | `io.github.oviron.flint` | [последний релиз](https://github.com/flint-proxy/flint-android/releases/latest) (`vX.Y.Z`) | в приложении, только до новых stable-релизов |
+| **Canary** | Flint Canary | `io.github.oviron.flint.canary` | pre-release `canary-<N>` на странице [релизов](https://github.com/flint-proxy/flint-android/releases) | в приложении, только до новых canary-сборок |
 | **Dev** | Flint Dev | `io.github.oviron.flint.dev` | локальные сборки из исходников | нет |
 
 Каналы — отдельные приложения: ставятся рядом, у каждого свои профили и настройки. В Android одновременно работает только один VPN, поэтому включение одного приложения выключает другое.
@@ -125,7 +123,7 @@ Canary-сборки несут самые свежие изменения, ин�
 Потребуются **Flutter**, **Android SDK platform 37** и **NDK 28**. `./gradlew` напрямую не вызывается — используйте `setup.dart`:
 
 ```bash
-git clone https://github.com/oviron/flint-android.git
+git clone https://github.com/flint-proxy/flint-android.git
 cd flint-android
 dart setup.dart android          # все 3 ABI; --arch arm64 для одного ABI
 ```
@@ -144,29 +142,7 @@ CI (`build.yaml`) проверяет форматирование, статич�
 
 ## Экосистема Flint
 
-Flint устроен как набор небольших независимых репозиториев. Приложения и Android JNI-библиотеки — самостоятельные проекты, а форки `mihomo`, `concord` и `utls` — **временные наборы патчей**, которые существуют только пока апстрим отстаёт по конкретным актуальным фичам (свежие TLS-отпечатки браузеров и совместимость с Xray-core 26.12.31); по мере принятия изменений в апстриме патчи убираются.
-
-```mermaid
-flowchart LR
-  FD["<b>oviron/flint</b><br/>macOS · Windows · Linux"] --> MH
-  FA["<b>oviron/flint-android</b><br/>Android-клиент"] --> LM["<b>oviron/libmihomo-android</b><br/>Android JNI .aar"]
-  FA --> LC["<b>oviron/libconcord-android</b><br/>Android JNI .aar"]
-  LC --> CO["<b>oviron/concord</b><br/>ядро на Rust"]
-  LM --> MH["<b>oviron/mihomo</b><br/>временные патчи"]
-  MH --> UT["<b>oviron/utls</b><br/>временные патчи"]
-  MH -. "ребейз на теги" .-> UP["MetaCubeX/mihomo"]
-  CO -. "сливает" .-> UC["concord-net/concord"]
-```
-
-| Репозиторий | Роль | Статус |
-| :--- | :--- | :--- |
-| **[oviron/flint](https://github.com/oviron/flint/blob/main/README.ru.md)** | Нативный десктопный клиент (macOS AppKit, Windows WPF, Linux GTK 4) | Самостоятельный продукт |
-| **[oviron/flint-android](https://github.com/oviron/flint-android/blob/main/README.ru.md)** | Android-клиент (Flutter + Kotlin Material 3) | Самостоятельный продукт |
-| **[oviron/libmihomo-android](https://github.com/oviron/libmihomo-android/blob/main/README.ru.md)** | Отдельная Android JNI-библиотека `.aar` поверх mihomo | Самостоятельная библиотека |
-| **[oviron/mihomo](https://github.com/oviron/mihomo/blob/compat/README.ru.md)** | Патчи поверх `MetaCubeX/mihomo` | Временный форк до апстрима |
-| **[oviron/libconcord-android](https://github.com/oviron/libconcord-android/blob/main/README.ru.md)** | Отдельная Android JNI-библиотека `.aar` поверх Concord | Самостоятельная библиотека |
-| **[oviron/concord](https://github.com/oviron/concord)** | `concord-net/concord` со свежими отпечатками и тем, что нужно Flint от ядра | Следует за апстримом |
-| **[oviron/utls](https://github.com/oviron/utls/blob/oviron/README.ru.md)** | Firefox 158, Chrome 155, фикс P-256 key share и zstd CVE | Временный форк до апстрима |
+Часть [Flint](https://github.com/flint-proxy): приложения для macOS, Windows, Linux, Android и роутеров на двух ядрах, mihomo и Concord. Все репозитории и их связи — на [странице организации](https://github.com/flint-proxy#how-the-repositories-fit-together).
 
 ## Участие и безопасность
 
@@ -183,5 +159,5 @@ Flint для Android — модифицированная производная
 - [chen08209/FlClash](https://github.com/chen08209/FlClash) — исходная кодовая база (GPL-3.0).
 - [MetaCubeX/mihomo](https://github.com/MetaCubeX/mihomo) — ядро прокси (GPL-3.0).
 - [concord-net/concord](https://github.com/concord-net/concord) — ядро прокси (GPL-3.0).
-- [oviron/libmihomo-android](https://github.com/oviron/libmihomo-android) — нативный JNI-мост `.aar` (GPL-3.0).
+- [flint-proxy/libmihomo-android](https://github.com/flint-proxy/libmihomo-android) — нативный JNI-мост `.aar` (GPL-3.0).
 - [kr328/ClashMetaForAndroid](https://github.com/kr328/ClashMetaForAndroid) — референсные паттерны для JNI-моста Android.

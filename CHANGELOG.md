@@ -10,8 +10,9 @@ Stable releases of Flint (`io.github.oviron.flint`). Canary builds (`canary-<N>`
 
 ### Changed
 
-- **Concord `v0.1.1-flint.4`:** it now also reads `GeoIP.dat`, for profiles with `geodata-mode`. Its Android library comes from a repository of its own, [oviron/libconcord-android](https://github.com/oviron/libconcord-android), where Flint looks for new versions from now on.
+- **Concord `v0.1.1-flint.4`:** it now also reads `GeoIP.dat`, for profiles with `geodata-mode`. Its Android library comes from a repository of its own, [libconcord-android](https://github.com/flint-proxy/libconcord-android), where Flint looks for new versions from now on.
 - **Built-in core:** `libmihomo-android v1.19.36-flint.4`. An automatic group leaves a dead server also when it failed while a check was already running, and no longer holds on to servers that its provider has replaced. XHTTP with the fingerprint of Firefox or Safari now sends the headers of that browser instead of Chrome's.
+- **New address:** Flint moved on GitHub to its own organization, [flint-proxy](https://github.com/flint-proxy). Installed copies find updates as before.
 
 ## v1.1.2 - 2026-12-31
 

@@ -47,7 +47,7 @@ const defaultUpdateDuration = Duration(days: 1);
 const profilesDirectoryName = 'profiles';
 const localhost = '127.0.0.1';
 const configKey = 'config';
-const repository = 'oviron/flint-android';
+const repository = 'flint-proxy/flint-android';
 const upstreamRepository = 'chen08209/FlClash';
 const defaultTestUrl = 'https://www.gstatic.com/generate_204';
 

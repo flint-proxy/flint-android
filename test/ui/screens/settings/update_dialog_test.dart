@@ -13,7 +13,7 @@ import '../../iskra/iskra_host.dart';
 const _release = AppRelease(
   version: '0.3.0',
   tagName: 'v0.3.0',
-  htmlUrl: 'https://github.com/oviron/flint-android/releases/tag/v0.3.0',
+  htmlUrl: 'https://github.com/flint-proxy/flint-android/releases/tag/v0.3.0',
   notes: 'Faster start.',
   assetName: 'Flint-0.3.0-android-arm64-v8a.apk',
   downloadUrl: 'https://example.invalid/Flint-0.3.0-android-arm64-v8a.apk',

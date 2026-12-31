@@ -1,19 +1,17 @@
 <div align="center">
 
-<img src="assets/images/icon.png" alt="Flint for Android" width="128" height="128">
-
-# Flint for Android
+<a href="https://github.com/flint-proxy"><img src="https://raw.githubusercontent.com/flint-proxy/.github/main/brand/banner-flint-android.jpg" alt="Flint for Android: proxy client with a choice of two cores" width="100%"></a>
 
 **Open-source Android proxy client with a choice of two cores, mihomo and Concord — no ads, nothing sent without your consent.** Crash reports and usage statistics are opt-in and go to our own server; see [PRIVACY.md](PRIVACY.md).
 
 **English** · [Русский](README.ru.md)
 
 <p>
-  <a href="https://github.com/oviron/flint-android/releases/latest"><img src="https://img.shields.io/github/v/release/oviron/flint-android?style=flat-square&color=FF6B00&logo=github" alt="Latest Release"></a>
-  <a href="https://github.com/oviron/flint-android/actions/workflows/build.yaml"><img src="https://img.shields.io/github/actions/workflow/status/oviron/flint-android/build.yaml?branch=main&style=flat-square&logo=githubactions&logoColor=white&label=CI" alt="CI Status"></a>
-  <a href="https://github.com/oviron/flint-android/releases/latest"><img src="https://img.shields.io/badge/Android-10%2B%20(API%2029%E2%80%9337)-3DDC84?style=flat-square&logo=android&logoColor=white" alt="Android 10+"></a>
-  <a href="https://github.com/oviron/libmihomo-android"><img src="https://img.shields.io/badge/core-mihomo%20%C2%B7%20Concord-162B3D?style=flat-square" alt="mihomo and Concord"></a>
-  <a href="LICENSE"><img src="https://img.shields.io/github/license/oviron/flint-android?style=flat-square&color=2B6CB0" alt="GPL-3.0 License"></a>
+  <a href="https://github.com/flint-proxy/flint-android/releases/latest"><img src="https://img.shields.io/github/v/release/flint-proxy/flint-android?style=flat-square&color=FF6B00&logo=github" alt="Latest Release"></a>
+  <a href="https://github.com/flint-proxy/flint-android/actions/workflows/build.yaml"><img src="https://img.shields.io/github/actions/workflow/status/flint-proxy/flint-android/build.yaml?branch=main&style=flat-square&logo=githubactions&logoColor=white&label=CI" alt="CI Status"></a>
+  <a href="https://github.com/flint-proxy/flint-android/releases/latest"><img src="https://img.shields.io/badge/Android-10%2B%20(API%2029%E2%80%9337)-3DDC84?style=flat-square&logo=android&logoColor=white" alt="Android 10+"></a>
+  <a href="https://github.com/flint-proxy/libmihomo-android"><img src="https://img.shields.io/badge/core-mihomo%20%C2%B7%20Concord-162B3D?style=flat-square" alt="mihomo and Concord"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/github/license/flint-proxy/flint-android?style=flat-square&color=2B6CB0" alt="GPL-3.0 License"></a>
 </p>
 
 <p>
@@ -22,7 +20,7 @@
   <a href="#install">Install</a> ·
   <a href="#building-from-source">Build</a> ·
   <a href="#license--acknowledgements">License</a> ·
-  <a href="https://github.com/oviron/flint">Desktop App</a>
+  <a href="https://github.com/flint-proxy/flint">Desktop App</a>
 </p>
 
 </div>
@@ -39,11 +37,11 @@ Flint runs its proxy core directly inside Android via **100% native JNI** — no
 | Where it is | Built into the app | Downloaded when you pick it (about 60 MB), signatures checked on the phone |
 | Memory | More | Less |
 | Protocols | Everything Flint can import | Most of it; a server with settings it does not support is skipped and named, the others work |
-| Source | [oviron/libmihomo-android](https://github.com/oviron/libmihomo-android) on [oviron/mihomo](https://github.com/oviron/mihomo) | [oviron/libconcord-android](https://github.com/oviron/libconcord-android) on [oviron/concord](https://github.com/oviron/concord), a fork of [concord-net/concord](https://github.com/concord-net/concord) |
+| Source | [flint-proxy/libmihomo-android](https://github.com/flint-proxy/libmihomo-android) on [flint-proxy/mihomo](https://github.com/flint-proxy/mihomo) | [flint-proxy/libconcord-android](https://github.com/flint-proxy/libconcord-android) on [flint-proxy/concord](https://github.com/flint-proxy/concord), a fork of [concord-net/concord](https://github.com/concord-net/concord) |
 
 Switch in Settings → Advanced → Core; profiles stay as they are. If Concord does not start, Flint runs mihomo and says so. Both cores are versioned `<upstream version>-flint.<build>`.
 
-Looking for macOS, Windows, or Linux? See the companion desktop client: **[oviron/flint](https://github.com/oviron/flint)**.
+Looking for macOS, Windows, or Linux? See the companion desktop client: **[flint-proxy/flint](https://github.com/flint-proxy/flint)**.
 
 ## Screenshots
 
@@ -91,7 +89,7 @@ Looking for macOS, Windows, or Linux? See the companion desktop client: **[oviro
 
 Flint needs Android 10 (API 29) or newer; Android 7–9 devices stay on the last release that supported them (see the [changelog](CHANGELOG.md)).
 
-Download the APK matching your device ABI from [GitHub Releases](https://github.com/oviron/flint-android/releases/latest) (subsequent releases update in-app automatically):
+Download the APK matching your device ABI from [GitHub Releases](https://github.com/flint-proxy/flint-android/releases/latest) (subsequent releases update in-app automatically):
 
 | File | Devices |
 | :--- | :--- |
@@ -109,8 +107,8 @@ adb install -r Flint-<version>-android-arm64-v8a.apk
 
 | Channel | App | Package ID | Where it comes from | Updates |
 | :--- | :--- | :--- | :--- | :--- |
-| **Stable** | Flint | `io.github.oviron.flint` | [Latest release](https://github.com/oviron/flint-android/releases/latest) (`vX.Y.Z`) | in-app, to newer stable releases only |
-| **Canary** | Flint Canary | `io.github.oviron.flint.canary` | prereleases `canary-<N>` on the [Releases](https://github.com/oviron/flint-android/releases) page | in-app, to newer canary builds only |
+| **Stable** | Flint | `io.github.oviron.flint` | [Latest release](https://github.com/flint-proxy/flint-android/releases/latest) (`vX.Y.Z`) | in-app, to newer stable releases only |
+| **Canary** | Flint Canary | `io.github.oviron.flint.canary` | prereleases `canary-<N>` on the [Releases](https://github.com/flint-proxy/flint-android/releases) page | in-app, to newer canary builds only |
 | **Dev** | Flint Dev | `io.github.oviron.flint.dev` | local builds from source | none |
 
 The channels are separate apps: they install side by side, each with its own profiles and settings. Android runs one VPN at a time, so turning one on turns the other off.
@@ -125,7 +123,7 @@ Canary builds carry the newest work, often several times a day, and may break. T
 Requires **Flutter**, **Android SDK platform 37**, and **NDK 28**. `./gradlew` is not invoked directly — use `setup.dart`:
 
 ```bash
-git clone https://github.com/oviron/flint-android.git
+git clone https://github.com/flint-proxy/flint-android.git
 cd flint-android
 dart setup.dart android          # all 3 ABIs; add --arch arm64 for a single ABI
 ```
@@ -144,29 +142,7 @@ CI (`build.yaml`) runs formatting, static analysis, unit & widget tests, DCM dea
 
 ## Flint Ecosystem
 
-Flint is a small set of focused repositories. The apps and the Android JNI bridges are standalone projects; the `mihomo`, `concord` and `utls` forks are **temporary patchsets** maintained only while upstream catches up on specific features (current browser TLS fingerprints and Xray-core 26.12.31 interoperability), and their patches are dropped as upstream merges them.
-
-```mermaid
-flowchart LR
-  FD["<b>oviron/flint</b><br/>macOS · Windows · Linux"] --> MH
-  FA["<b>oviron/flint-android</b><br/>Android app"] --> LM["<b>oviron/libmihomo-android</b><br/>Android JNI .aar"]
-  FA --> LC["<b>oviron/libconcord-android</b><br/>Android JNI .aar"]
-  LC --> CO["<b>oviron/concord</b><br/>Rust core"]
-  LM --> MH["<b>oviron/mihomo</b><br/>temporary patchset"]
-  MH --> UT["<b>oviron/utls</b><br/>temporary patchset"]
-  MH -. "rebased onto" .-> UP["MetaCubeX/mihomo"]
-  CO -. "merges" .-> UC["concord-net/concord"]
-```
-
-| Repository | Role | Lifecycle |
-| :--- | :--- | :--- |
-| **[oviron/flint](https://github.com/oviron/flint)** | Native desktop client (macOS AppKit, Windows WPF, Linux GTK 4) | Standalone app |
-| **[oviron/flint-android](https://github.com/oviron/flint-android)** | Android client (Flutter + Kotlin Material 3) | Standalone app |
-| **[oviron/libmihomo-android](https://github.com/oviron/libmihomo-android)** | Standalone Android JNI `.aar` library wrapping mihomo | Standalone library |
-| **[oviron/mihomo](https://github.com/oviron/mihomo)** | Patchset on `MetaCubeX/mihomo` | Temporary upstream bridge |
-| **[oviron/libconcord-android](https://github.com/oviron/libconcord-android)** | Standalone Android JNI `.aar` library embedding Concord | Standalone library |
-| **[oviron/concord](https://github.com/oviron/concord)** | `concord-net/concord` with current fingerprints and what Flint needs of a core | Follows upstream |
-| **[oviron/utls](https://github.com/oviron/utls)** | Firefox 158, Chrome 155, P-256 key-share & zstd CVE fixes | Temporary upstream bridge |
+Part of [Flint](https://github.com/flint-proxy): apps for macOS, Windows, Linux, Android and routers on two cores, mihomo and Concord. The [organization page](https://github.com/flint-proxy#how-the-repositories-fit-together) shows every repository and what depends on what.
 
 ## Contributing & Security
 
@@ -183,5 +159,5 @@ Flint for Android is a modified derivative work originally based on [chen08209/F
 - [chen08209/FlClash](https://github.com/chen08209/FlClash) — original application codebase (GPL-3.0).
 - [MetaCubeX/mihomo](https://github.com/MetaCubeX/mihomo) — proxy core (GPL-3.0).
 - [concord-net/concord](https://github.com/concord-net/concord) — proxy core (GPL-3.0).
-- [oviron/libmihomo-android](https://github.com/oviron/libmihomo-android) — native JNI bridge `.aar` (GPL-3.0).
+- [flint-proxy/libmihomo-android](https://github.com/flint-proxy/libmihomo-android) — native JNI bridge `.aar` (GPL-3.0).
 - [kr328/ClashMetaForAndroid](https://github.com/kr328/ClashMetaForAndroid) — reference patterns for the Android JNI bridge.

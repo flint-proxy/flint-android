@@ -13,14 +13,14 @@ been developed independently since May 2026. The routing rule presets in
 ## Native core
 
 - [MetaCubeX/mihomo](https://github.com/MetaCubeX/mihomo) (GPL-3.0), the proxy
-  core, used through the `oviron/mihomo` fork.
-- [oviron/libmihomo-android](https://github.com/oviron/libmihomo-android)
+  core, used through the `flint-proxy/mihomo` fork.
+- [flint-proxy/libmihomo-android](https://github.com/flint-proxy/libmihomo-android)
   (GPL-3.0): the JNI bridge `.aar` that the build downloads and verifies
   (SHA-256 and OpenPGP signature). Its own notices cover the Go modules it
   bundles.
 - [concord-net/concord](https://github.com/concord-net/concord) (GPL-3.0), the
-  Rust proxy core, used through the `oviron/concord` fork and the signed
-  `.aar` of [oviron/libconcord-android](https://github.com/oviron/libconcord-android).
+  Rust proxy core, used through the `flint-proxy/concord` fork and the signed
+  `.aar` of [flint-proxy/libconcord-android](https://github.com/flint-proxy/libconcord-android).
 - [kr328/ClashMetaForAndroid](https://github.com/kr328/ClashMetaForAndroid)
   (GPL-3.0): reference patterns for the Android bridge.
 

@@ -207,7 +207,7 @@ void main() {
     );
     expect(
       release.aarUrl,
-      'https://github.com/oviron/libconcord-android/releases/download/'
+      'https://github.com/flint-proxy/libconcord-android/releases/download/'
       'v0.1.1-flint.4/libconcord-android-v0.1.1-flint.4.aar',
     );
     expect(release.sigUrl, '${release.aarUrl}.sig');
@@ -268,9 +268,9 @@ void main() {
 
   group('repoFor', () {
     test('each core has the repository of its library', () {
-      expect(repoFor(kLibConcord), 'oviron/libconcord-android');
-      expect(repoFor(kLibMihomo), 'oviron/libmihomo-android');
-      expect(repoFor('unknown'), 'oviron/libmihomo-android');
+      expect(repoFor(kLibConcord), 'flint-proxy/libconcord-android');
+      expect(repoFor(kLibMihomo), 'flint-proxy/libmihomo-android');
+      expect(repoFor('unknown'), 'flint-proxy/libmihomo-android');
     });
   });
 }

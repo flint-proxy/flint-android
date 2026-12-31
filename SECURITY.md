@@ -18,7 +18,7 @@ Please **do not** open a public GitHub issue for security vulnerabilities.
 
 Report vulnerabilities privately through **GitHub Private Security Advisories**:
 
-- [Report a vulnerability on GitHub](https://github.com/oviron/flint-android/security/advisories/new)
+- [Report a vulnerability on GitHub](https://github.com/flint-proxy/flint-android/security/advisories/new)
 
 Include as much detail as possible to reproduce the issue (app version, Android version, profile or configuration snippet with secrets redacted, and steps to reproduce). We aim to acknowledge reports within 72 hours and coordinate a fix before public disclosure.
 
@@ -31,5 +31,5 @@ In scope:
 - Native JNI / `VpnService` traffic leaks or privilege boundaries
 
 Out of scope:
-- Vulnerabilities in the `MetaCubeX/mihomo` or `concord-net/concord` cores themselves (report upstream, or to `oviron/libmihomo-android` or `oviron/libconcord-android` if specific to our builds)
+- Vulnerabilities in the `MetaCubeX/mihomo` or `concord-net/concord` cores themselves (report upstream, or to `flint-proxy/libmihomo-android` or `flint-proxy/libconcord-android` if specific to our builds)
 - Issues requiring physical root access to an unlocked device

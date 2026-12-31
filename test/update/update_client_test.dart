@@ -76,11 +76,11 @@ void main() {
       final release = AppRelease(
         version: '0.2.0',
         tagName: 'v0.2.0',
-        htmlUrl: 'https://github.com/oviron/flint-android/releases/tag/v0.2.0',
+        htmlUrl: 'https://github.com/flint-proxy/flint-android/releases/tag/v0.2.0',
         notes: '',
         assetName: 'Flint-0.2.0-android-arm64-v8a.apk',
         downloadUrl:
-            'https://github.com/oviron/flint-android/releases/download/v0.2.0/Flint-0.2.0-android-arm64-v8a.apk',
+            'https://github.com/flint-proxy/flint-android/releases/download/v0.2.0/Flint-0.2.0-android-arm64-v8a.apk',
         size: payload.length,
         sha256: expectedHash,
       );
@@ -122,11 +122,11 @@ void main() {
       const release = AppRelease(
         version: '0.2.0',
         tagName: 'v0.2.0',
-        htmlUrl: 'https://github.com/oviron/flint-android/releases/tag/v0.2.0',
+        htmlUrl: 'https://github.com/flint-proxy/flint-android/releases/tag/v0.2.0',
         notes: '',
         assetName: 'Flint-0.2.0-android-arm64-v8a.apk',
         downloadUrl:
-            'https://github.com/oviron/flint-android/releases/download/v0.2.0/Flint-0.2.0-android-arm64-v8a.apk',
+            'https://github.com/flint-proxy/flint-android/releases/download/v0.2.0/Flint-0.2.0-android-arm64-v8a.apk',
         size: 16,
         sha256:
             '0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef',
@@ -158,7 +158,7 @@ void main() {
     final release = AppRelease(
       version: '0.2.0',
       tagName: 'v0.2.0',
-      htmlUrl: 'https://github.com/oviron/flint-android/releases/tag/v0.2.0',
+      htmlUrl: 'https://github.com/flint-proxy/flint-android/releases/tag/v0.2.0',
       notes: '',
       assetName: 'Flint-0.2.0-android-arm64-v8a.apk',
       downloadUrl:
@@ -183,13 +183,13 @@ void main() {
       'tag_name': 'v0.2.1',
       'draft': false,
       'prerelease': false,
-      'html_url': 'https://github.com/oviron/flint-android/releases/tag/v0.2.1',
+      'html_url': 'https://github.com/flint-proxy/flint-android/releases/tag/v0.2.1',
       'body': 'Network fix.',
       'assets': [
         {
           'name': 'Flint-0.2.1-android-arm64-v8a.apk',
           'browser_download_url':
-              'https://github.com/oviron/flint-android/releases/download/v0.2.1/Flint-0.2.1-android-arm64-v8a.apk',
+              'https://github.com/flint-proxy/flint-android/releases/download/v0.2.1/Flint-0.2.1-android-arm64-v8a.apk',
           'size': samplePayload.length,
           'digest': 'sha256:$sampleHash',
         },
@@ -198,11 +198,11 @@ void main() {
     final sampleRelease = AppRelease(
       version: '0.2.1',
       tagName: 'v0.2.1',
-      htmlUrl: 'https://github.com/oviron/flint-android/releases/tag/v0.2.1',
+      htmlUrl: 'https://github.com/flint-proxy/flint-android/releases/tag/v0.2.1',
       notes: 'Network fix.',
       assetName: 'Flint-0.2.1-android-arm64-v8a.apk',
       downloadUrl:
-          'https://github.com/oviron/flint-android/releases/download/v0.2.1/Flint-0.2.1-android-arm64-v8a.apk',
+          'https://github.com/flint-proxy/flint-android/releases/download/v0.2.1/Flint-0.2.1-android-arm64-v8a.apk',
       size: samplePayload.length,
       sha256: sampleHash,
     );
@@ -216,13 +216,13 @@ void main() {
           'draft': false,
           'prerelease': true,
           'html_url':
-              'https://github.com/oviron/flint-android/releases/tag/canary-4',
+              'https://github.com/flint-proxy/flint-android/releases/tag/canary-4',
           'body': '',
           'assets': [
             {
               'name': 'Flint-0.2.1-canary.4-android-arm64-v8a.apk',
               'browser_download_url':
-                  'https://github.com/oviron/flint-android/releases/download/canary-4/Flint-0.2.1-canary.4-android-arm64-v8a.apk',
+                  'https://github.com/flint-proxy/flint-android/releases/download/canary-4/Flint-0.2.1-canary.4-android-arm64-v8a.apk',
               'size': samplePayload.length,
               'digest': 'sha256:$sampleHash',
             },
@@ -246,7 +246,7 @@ void main() {
       );
       expect(
         requested,
-        'https://api.github.com/repos/oviron/flint-android/releases?per_page=30',
+        'https://api.github.com/repos/flint-proxy/flint-android/releases?per_page=30',
       );
       expect(release?.version, '0.2.1-canary.4');
       expect(release?.tagName, 'canary-4');
@@ -483,7 +483,7 @@ void main() {
               302,
               headers: {
                 'location': [
-                  'https://api.github.com/repos/oviron/flint-android/releases/v0.2.1',
+                  'https://api.github.com/repos/flint-proxy/flint-android/releases/v0.2.1',
                 ],
               },
             );

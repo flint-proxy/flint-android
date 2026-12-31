@@ -76,14 +76,14 @@ class Build {
       label: 'mihomo',
       version: _libmihomoVersion,
       sha256: _libmihomoSha256,
-      releaseRepo: 'oviron/libmihomo-android',
+      releaseRepo: 'flint-proxy/libmihomo-android',
       moduleBuildLibsDir: 'android/core/libs',
     ),
     _PinnedAar(
       label: 'concord',
       version: _libconcordVersion,
       sha256: _libconcordSha256,
-      releaseRepo: 'oviron/libconcord-android',
+      releaseRepo: 'flint-proxy/libconcord-android',
       moduleBuildLibsDir: 'android/core/libs',
     ),
   ];

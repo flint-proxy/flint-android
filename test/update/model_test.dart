@@ -6,7 +6,7 @@ Map<String, dynamic> _releaseJson({
   bool draft = false,
   bool prerelease = false,
   String htmlUrl =
-      'https://github.com/oviron/flint-android/releases/tag/v0.2.0',
+      'https://github.com/flint-proxy/flint-android/releases/tag/v0.2.0',
   String body = 'Bug fixes and auto-update.',
   List<Map<String, dynamic>>? assets,
 }) => {
@@ -21,7 +21,7 @@ Map<String, dynamic> _releaseJson({
         {
           'name': 'Flint-0.2.0-android-arm64-v8a.apk',
           'browser_download_url':
-              'https://github.com/oviron/flint-android/releases/download/v0.2.0/Flint-0.2.0-android-arm64-v8a.apk',
+              'https://github.com/flint-proxy/flint-android/releases/download/v0.2.0/Flint-0.2.0-android-arm64-v8a.apk',
           'size': 55000000,
           'digest':
               'sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef',
@@ -29,7 +29,7 @@ Map<String, dynamic> _releaseJson({
         {
           'name': 'Flint-0.2.0-android-armeabi-v7a.apk',
           'browser_download_url':
-              'https://github.com/oviron/flint-android/releases/download/v0.2.0/Flint-0.2.0-android-armeabi-v7a.apk',
+              'https://github.com/flint-proxy/flint-android/releases/download/v0.2.0/Flint-0.2.0-android-armeabi-v7a.apk',
           'size': 54000000,
           'digest':
               'sha256:fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210',
@@ -69,7 +69,7 @@ void main() {
   group('isTrustedReleaseUrl', () {
     test('allows https GitHub hosts and rejects everything else', () {
       expect(
-        isTrustedReleaseUrl('https://github.com/oviron/flint-android/releases'),
+        isTrustedReleaseUrl('https://github.com/flint-proxy/flint-android/releases'),
         isTrue,
       );
       expect(
@@ -306,14 +306,14 @@ void main() {
         'tag_name': t,
         'draft': draft,
         'prerelease': prerelease,
-        'html_url': 'https://github.com/oviron/flint-android/releases/tag/$t',
+        'html_url': 'https://github.com/flint-proxy/flint-android/releases/tag/$t',
         'body': 'Built from main.',
         'assets': [
           for (final abi in abis)
             {
               'name': 'Flint-$version-android-$abi.apk',
               'browser_download_url':
-                  'https://github.com/oviron/flint-android/releases/download/$t/Flint-$version-android-$abi.apk',
+                  'https://github.com/flint-proxy/flint-android/releases/download/$t/Flint-$version-android-$abi.apk',
               'size': 55000000,
               'digest': digest,
             },
