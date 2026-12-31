@@ -40,6 +40,15 @@ class AdbTest {
     }
 
     @Test
+    fun `a slip in a name is an error`() {
+        assertNull(unknownPart("delay", mapOf("group" to "PROXY")))
+        assertNull(unknownPart("profiles/add", mapOf("input" to "a", "name" to "b")))
+        assertEquals("bad_request", unknownPart("delay", mapOf("grup" to "PROXY"))?.code)
+        assertEquals("bad_request", unknownPart("status", mapOf("input" to "a"))?.code)
+        assertEquals("unknown_command", unknownPart("statu", emptyMap())?.code)
+    }
+
+    @Test
     fun `help names every command and the package it is asked of`() {
         val help = adbHelp("io.github.oviron.flint.canary")
         assertTrue("content://io.github.oviron.flint.canary.adb/" in help["read"].toString())

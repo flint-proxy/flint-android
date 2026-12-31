@@ -11,6 +11,7 @@ internal data class AdbCommand(
 private const val PROFILE = "profile"
 
 internal val adbCommands: Map<String, AdbCommand> = linkedMapOf(
+    "help" to AdbCommand("this list"),
     "status" to AdbCommand("what runs: on or off, the profile, what the network rules want"),
     "on" to AdbCommand("turns Flint on and waits until it runs"),
     "off" to AdbCommand("turns Flint off and waits until it stopped"),
@@ -48,7 +49,14 @@ internal val adbCommands: Map<String, AdbCommand> = linkedMapOf(
     "connections/close" to AdbCommand("closes one connection, or all of them", listOf("id?")),
 )
 
-internal fun adbCommand(name: String): AdbCommand? = adbCommands[name]
+// A command or a parameter there is none of: passed over, a slip in a name
+// would do something else than was asked.
+internal fun unknownPart(command: String, params: Map<String, String>): AdbError? {
+    val known = adbCommands[command] ?: return AdbError("unknown_command", "no command $command; see help")
+    val names = known.params.map { it.removeSuffix("?") } + listOfNotNull("input".takeIf { known.input != null })
+    val slip = params.keys.firstOrNull { it !in names } ?: return null
+    return AdbError("bad_request", "$command takes no $slip" + if (names.isEmpty()) "" else "; it takes ${names.joinToString(", ")}")
+}
 
 internal fun adbHelp(packageName: String): Map<String, Any> {
     val uri = "content://$packageName.adb"

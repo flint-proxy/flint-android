@@ -28,8 +28,9 @@ internal object AdbCommands {
 
     suspend fun run(command: String, params: Map<String, String>): String = try {
         withTimeout(ANSWER_MS) {
+            unknownPart(command, params)?.let { throw it }
             when (command) {
-                "", "help" -> AdbReply.ok(adbHelp(app.packageName))
+                "help" -> AdbReply.ok(adbHelp(app.packageName))
                 "status" -> AdbReply.ok(status())
                 "on" -> AdbReply.ok(turnOn())
                 "off" -> AdbReply.ok(turnOff())
@@ -48,7 +49,6 @@ internal object AdbCommands {
     }
 
     private suspend fun inApp(command: String, params: Map<String, String>): String {
-        if (adbCommand(command) == null) throw AdbError("unknown_command", "no command $command; see help")
         val input = params["input"]?.let {
             AdbInput.take(app, it) ?: throw AdbError("no_input", "nothing was written to input/$it")
         }

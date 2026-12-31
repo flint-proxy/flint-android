@@ -69,7 +69,7 @@ void main() {
       multiLine: true,
     ).allMatches(File('lib/adb/commands.dart').readAsStringSync());
     expect(
-      named.difference({'status', 'on', 'off'}),
+      named.difference({'help', 'status', 'on', 'off'}),
       {for (final m in run) m[1]!}.difference({'ready', 'on', 'off'}),
     );
   });
