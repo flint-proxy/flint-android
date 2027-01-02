@@ -88,6 +88,48 @@ void main() {
     });
   });
 
+  group('the old default DNS port', () {
+    Map<String, Object?> saved(int version, String listen) => {
+      'version': version,
+      ...jsonDecode(
+            jsonEncode(
+              Config(
+                themeProps: defaultThemeProps,
+                patchClashConfig: defaultClashConfig.copyWith(
+                  dns: defaultDns.copyWith(listen: listen, ipv6: true),
+                  // As "select all" leaves them.
+                  dnsOverrideKeys: allDnsKeys,
+                ),
+              ),
+            ),
+          )
+          as Map<String, Object?>,
+    };
+
+    Dns restored(Map<String, Object?> configMap) {
+      migrateBackupConfig(configMap);
+      return Config.realFromJson(configMap).patchClashConfig.dns;
+    }
+
+    test('a new install has none', () {
+      expect(defaultDns.listen, isEmpty);
+    });
+
+    test('closes in an older backup, the rest of the DNS stays', () {
+      final dns = restored(saved(5, '0.0.0.0:1053'));
+      expect(dns.listen, isEmpty);
+      expect(dns.ipv6, isTrue);
+    });
+
+    test('an address of one\'s own stays, and any set since', () {
+      expect(restored(saved(5, '127.0.0.1:5353')).listen, '127.0.0.1:5353');
+      expect(
+        restored(saved(preferencesVersion, '0.0.0.0:1053')).listen,
+        '0.0.0.0:1053',
+      );
+    });
+  });
+
   group('moveStoredAccessControl', () {
     late Map<int, String> files;
     late List<int> cleared;
@@ -326,11 +368,27 @@ void main() {
       Future<Config> launch({
         Future<void> Function()? seedAccepted,
         Future<String> Function(int id)? filePath,
+        Map<String, Object?>? configMap,
       }) => migrateInstall(
-        {},
+        configMap ?? {},
         profiles: profiles(filePath: filePath),
         seedAccepted: seedAccepted,
       );
+
+      test('closes the old default DNS port once', () async {
+        Map<String, Object?> stored() => {
+          'patchClashConfig': <String, Object?>{
+            'dns': <String, Object?>{'listen': '0.0.0.0:1053'},
+          },
+        };
+        await store.setInt('version', 5);
+        final config = await launch(configMap: stored());
+        expect(config.patchClashConfig.dns.listen, isEmpty);
+
+        // Set again by the person, it stays.
+        final later = await launch(configMap: stored());
+        expect(later.patchClashConfig.dns.listen, '0.0.0.0:1053');
+      });
 
       test('seeds once, from a version before 4', () async {
         await store.setInt('version', 3);
