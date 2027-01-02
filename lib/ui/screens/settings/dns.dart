@@ -400,6 +400,7 @@ class DnsMoreView extends ConsumerWidget {
       String value,
       Dns Function(Dns, String) apply, {
       String? Function(String)? check,
+      bool allowEmpty = false,
     }) async {
       final text = await showSetInputDialog(
         context,
@@ -408,7 +409,9 @@ class DnsMoreView extends ConsumerWidget {
           label: title,
           initial: value,
           mono: true,
-          validator: (v) => v.isEmpty ? l.setErrorEmpty : check?.call(v),
+          validator: (v) => v.isEmpty
+              ? (allowEmpty ? null : l.setErrorEmpty)
+              : check?.call(v),
         ),
       );
       if (text != null) _updateDns(ref, (d) => apply(d, text));
@@ -522,13 +525,16 @@ class DnsMoreView extends ConsumerWidget {
             ),
             IskraRow(
               title: l.setDnsListen,
-              trailing: IskraTrailing.value(dns.listen),
+              trailing: IskraTrailing.value(
+                dns.listen.isEmpty ? l.setOff : dns.listen,
+              ),
               onTap: () => input(
                 l.setDnsListen,
                 dns.listen,
                 (d, v) => d.copyWith(listen: v),
                 check: (v) =>
                     listenAddressValid(v) ? null : l.setDnsListenInvalid,
+                allowEmpty: true,
               ),
             ),
           ],

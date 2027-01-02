@@ -32,6 +32,24 @@ void main() {
       });
     });
 
+    test('the DNS port is closed by default, a saved old default too', () {
+      Map<String, Object?> saved(Set<String> keys) => _saved(
+        defaultClashConfig.copyWith(
+          dns: defaultDns.copyWith(listen: '0.0.0.0:1053', ipv6: true),
+          dnsOverrideKeys: keys,
+        ),
+      );
+
+      expect(defaultDns.listen, isEmpty);
+      final config = ClashConfig.fromJson(saved({'ipv6'}));
+      expect(config.dns.listen, isEmpty);
+      expect(config.dns.ipv6, isTrue);
+      expect(
+        ClashConfig.fromJson(saved({'listen'})).dns.listen,
+        '0.0.0.0:1053',
+      );
+    });
+
     test('editing DNS adds only the keys whose value changed', () {
       final config = defaultClashConfig
           .copyWith(dnsOverrideKeys: {'listen'})

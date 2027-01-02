@@ -275,7 +275,9 @@ extension TunExt on Tun {
 abstract class Dns with _$Dns {
   const factory Dns({
     @Default(true) bool enable,
-    @Default('0.0.0.0:1053') String listen,
+    // Empty: no port. The tunnel answers DNS by itself, while a port here is
+    // open to every app and the LAN and gives the proxy away by its fake-IPs.
+    @Default('') String listen,
     @Default(false) @JsonKey(name: 'prefer-h3') bool preferH3,
     @Default(true) @JsonKey(name: 'use-hosts') bool useHosts,
     @Default(true) @JsonKey(name: 'use-system-hosts') bool useSystemHosts,
@@ -362,6 +364,22 @@ extension DnsServersExt on Dns {
 }
 
 const _dnsOverrideKeysJson = 'dns-override-keys';
+
+// The default `listen` up to v1.2.2, saved with every config.
+const _oldDnsListen = '0.0.0.0:1053';
+
+/// [json] with the old default DNS port closed. One the person chose is among
+/// the overridden keys and stays.
+Map<String, Object?> _withoutOldDnsListen(Map<String, Object?> json) {
+  final dns = json['dns'];
+  final keys = json[_dnsOverrideKeysJson];
+  if (dns is! Map || dns['listen'] != _oldDnsListen) return json;
+  if (keys is Iterable && keys.contains('listen')) return json;
+  return {
+    ...json,
+    'dns': <String, Object?>{...dns.cast<String, Object?>(), 'listen': ''},
+  };
+}
 
 extension ClashConfigDnsExt on ClashConfig {
   // An edited key stays overridden even when set back to its default,
@@ -623,5 +641,5 @@ abstract class ClashConfig with _$ClashConfig {
   }) = _ClashConfig;
 
   factory ClashConfig.fromJson(Map<String, Object?> json) =>
-      _$ClashConfigFromJson(json);
+      _$ClashConfigFromJson(_withoutOldDnsListen(json));
 }

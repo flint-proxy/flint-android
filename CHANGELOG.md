@@ -4,6 +4,10 @@ Stable releases of Flint (`io.github.oviron.flint`). Canary builds (`canary-<N>`
 
 ## [Unreleased]
 
+### Fixed
+
+- **DNS port open to other apps:** a profile without DNS settings of its own, or one under the DNS override, had Flint listen on port 1053 of every address, also after Flint was turned off. Any app, one kept out of the VPN included, could ask it and tell from the answer that a proxy runs. The port is now closed unless you set an address in **Settings › Advanced › DNS**; DNS in the tunnel works as before. A profile with its own `dns.listen` still opens that port: remove the line to close it.
+
 ## v1.2.2 - 2026-12-31
 
 ### Changed
