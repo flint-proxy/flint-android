@@ -75,6 +75,34 @@ void main() {
     expect(config['dns']['nameserver'], ['https://sub.example/dns-query']);
   });
 
+  test('the DNS port opens only where the app settings ask for it', () async {
+    Map<String, dynamic> profile() {
+      final raw = _subscription();
+      (raw['dns'] as Map)['listen'] = '0.0.0.0:1053';
+      return raw;
+    }
+
+    final own = defaultDns.copyWith(listen: '127.0.0.1:5353');
+    Future<Object?> listen({
+      required bool overrideDns,
+      required Set<String> keys,
+      Map<String, dynamic>? raw,
+    }) async => (await _build(
+      overrideDns: overrideDns,
+      keys: keys,
+      dns: own,
+      rawConfig: raw ?? profile(),
+    ))['dns']['listen'];
+
+    expect(await listen(overrideDns: false, keys: {'listen'}), isNull);
+    expect(await listen(overrideDns: true, keys: {'ipv6'}), isNull);
+    expect(await listen(overrideDns: true, keys: {'listen'}), own.listen);
+    expect(
+      await listen(overrideDns: false, keys: {}, raw: {'dns': {}}),
+      own.listen,
+    );
+  });
+
   test('an override without keys leaves the profile DNS alone', () async {
     final config = await _build(overrideDns: true, keys: {});
 
