@@ -11,12 +11,16 @@ import 'package:path/path.dart';
 
 /// The preferences version Flint writes. Every Flint release wrote at least
 /// [oldestSupportedVersion]; anything older is FlClash data, not restored.
-const preferencesVersion = 5;
+const preferencesVersion = 6;
 const oldestSupportedVersion = 2;
 
 /// The first version whose profiles from a pasted link let every app into
 /// the tunnel; older ones are repaired (`repairQuickStartTunnels`).
 const quickStartTunnelVersion = 5;
+
+/// The first version whose DNS settings open no port by default; the old
+/// default leaves older ones ([migrateLegacyDnsListen]).
+const closedDnsPortVersion = 6;
 
 /// The profile rows and files a migration brings up to this release: an
 /// install's, or those of an archive staged for a restore.
@@ -84,6 +88,9 @@ Future<Config> migrateInstall(
   final Config config;
   try {
     if (configMap != null && oldVersion < 3) migrateLegacyAccent(configMap);
+    if (configMap != null && oldVersion < closedDnsPortVersion) {
+      migrateLegacyDnsListen(configMap);
+    }
     config = Config.realFromJson(configMap);
   } catch (e) {
     commonPrint.log('stored config does not parse: ${errorText(e)}');
@@ -282,6 +289,18 @@ void migrateBackupConfig(Map<String, Object?> configMap) {
   if (version is! int || version < 3) {
     migrateLegacyAccent(configMap);
   }
+  if (version is! int || version < closedDnsPortVersion) {
+    migrateLegacyDnsListen(configMap);
+  }
+}
+
+// Every config of v1.2.2 and older has the DNS port of its default, chosen or
+// not: among the overridden keys it is there by "select all" as well. So it
+// follows the new default, no port; any other address stays.
+void migrateLegacyDnsListen(Map<String, Object?> configMap) {
+  final patch = configMap['patchClashConfig'];
+  final dns = patch is Map ? patch['dns'] : null;
+  if (dns is Map && dns['listen'] == '0.0.0.0:1053') dns['listen'] = '';
 }
 
 // The old default accent is indistinguishable from a deliberate choice, so it

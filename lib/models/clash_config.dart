@@ -275,7 +275,9 @@ extension TunExt on Tun {
 abstract class Dns with _$Dns {
   const factory Dns({
     @Default(true) bool enable,
-    @Default('0.0.0.0:1053') String listen,
+    // Empty: no port. The tunnel answers DNS by itself, while a port here is
+    // open to every app and the LAN and gives the proxy away by its fake-IPs.
+    @Default('') String listen,
     @Default(false) @JsonKey(name: 'prefer-h3') bool preferH3,
     @Default(true) @JsonKey(name: 'use-hosts') bool useHosts,
     @Default(true) @JsonKey(name: 'use-system-hosts') bool useSystemHosts,

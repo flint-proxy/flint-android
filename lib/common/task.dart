@@ -263,6 +263,10 @@ Future<_RealProfile> _makeRealProfileTask(MakeRealProfileState data) async {
   }
   var dnsConfig = _mapAt(rawConfig, 'dns');
   final isEnableDns = dnsConfig['enable'] == true;
+  // Like the profile's other ports, its DNS port is not opened: templates set
+  // it for desktops, and here every app could ask it and see the fake-IPs, also
+  // with the tunnel off. The address in the app's DNS settings opens one.
+  dnsConfig.remove('listen');
   const systemDns = 'system://';
   if (overrideDns || !isEnableDns) {
     // An emptied server list never reaches the core, which refuses it: a
